@@ -123,7 +123,7 @@ EXTRA_GRANTS = {
 
 # The extras that read nothing of their own: what they need is rbac.read's,
 # and naming one must not add a rule.
-NOTHING_OF_THEIR_OWN = ("dns", "kubecron", "redis", "runtime", "pending", "events")
+NOTHING_OF_THEIR_OWN = ("dns", "kubecron", "redis", "runtime", "pending")
 
 # Every extra the console carries: the role is asserted to grant EXTRA_GRANTS
 # when all are named.

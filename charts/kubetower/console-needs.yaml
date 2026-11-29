@@ -70,7 +70,7 @@
 
 derivedFrom:
   repository: https://github.com/thonicdev/kubetower
-  commit: 12ad953e8edde9502f4ad6d2cf3d43f3ae9b767f
+  commit: 0f82a5e90edd0628ce83d70313e2aec81ea69163
 
 needs:
   # Asked before every write, exec and forward, about the person signed in. A
@@ -269,6 +269,10 @@ needs:
   # across its rollouts.
   - {switch: extras.kubeadjust, group: autoscaling.k8s.io, resource: verticalpodautoscalers, verbs: [list], source: "extras/kubeadjust/kubeadjust.go"}
   - {switch: extras.kubeadjust, group: apps, resource: controllerrevisions, verbs: [list], source: "extras/kubeadjust/kubeadjust.go"}
+  # events: the same ControllerRevisions, for a StatefulSet's and a
+  # DaemonSet's rollouts on the timeline. Refused, the page says so and shows
+  # the rest.
+  - {switch: extras.events, group: apps, resource: controllerrevisions, verbs: [list], source: "extras/events/aggregate.go; extras/events/events.go"}
   # certmanager: cert-manager's Certificates, CertificateRequests, Issuers,
   # ClusterIssuers, and ACME Orders and Challenges, which the page draws as one
   # issuance chain. An issuer of another group, named by a certificate's

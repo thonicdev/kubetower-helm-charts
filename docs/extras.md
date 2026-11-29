@@ -96,7 +96,7 @@ extra never grants a Secret, a port-forward or a proxy.
 | `certmanager` | `list` cert-manager Certificates, CertificateRequests, Issuers, ClusterIssuers; ACME Orders and Challenges | `rbac.read` for Ingresses and the CRD catalogue |
 | `cnpg` | `list` CloudNativePG Clusters, Backups, ScheduledBackups, Poolers, Databases, Publications, Subscriptions | `rbac.read` for Pods, Events and the CRD catalogue; `rbac.exec` for the SQL tunnel and replication-lag commands; `rbac.readSecrets` for the connection Secret; `rbac.nodeProxy` for disk figures |
 | `dns` | nothing of its own: Pods, Services and ConfigMaps are `rbac.read`'s | `rbac.prometheusProxy` or `rbac.exec` for CoreDNS's metrics in Prometheus |
-| `events` | nothing of its own: Events, ReplicaSets, ConfigMaps, Pods and Nodes are `rbac.read`'s | - |
+| `events` | `list` ControllerRevisions | `rbac.read` for Events, ReplicaSets, ConfigMaps, Pods and Nodes |
 | `kubecron` | nothing of its own: CronJobs, Jobs, Pods and Services are `rbac.read`'s | `rbac.exec` for the tunnel to its collector; `rbac.readSecrets` when the collector asks for a token |
 | `netinspect` | `list` Cilium network policies and CIDR groups; Calico, AdminNetworkPolicy and BaselineAdminNetworkPolicy kinds, counted only | `rbac.read` for NetworkPolicies, DaemonSets, Pods, Services, Namespaces and the CRD catalogue; `rbac.exec` for the tunnel to Hubble |
 | `pending` | nothing of its own: Pods, Nodes, Events, PersistentVolumes(Claims), StorageClasses and ResourceQuotas are `rbac.read`'s | - |
