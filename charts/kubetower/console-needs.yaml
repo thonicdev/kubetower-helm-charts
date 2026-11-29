@@ -70,7 +70,7 @@
 
 derivedFrom:
   repository: https://github.com/thonicdev/kubetower
-  commit: 48b488e026c57ecfb98baa63cfe2f2ed64932ad4
+  commit: 12ad953e8edde9502f4ad6d2cf3d43f3ae9b767f
 
 needs:
   # Asked before every write, exec and forward, about the person signed in. A
@@ -86,7 +86,7 @@ needs:
   # the drawer's get of one object of any of them (internal/detail/detail.go).
   - {switch: rbac.read, group: "", resource: pods, verbs: [get, list], extras: [argocd, cnpg, dns, events, kubeadjust, kubecron, netinspect, pending, redis, runtime, security, storage], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: "", resource: pods/log, verbs: [get], source: "internal/logs/logs.go"}
-  - {switch: rbac.read, group: "", resource: services, verbs: [get, list], extras: [argocd, cnpg, dns, kubeadjust, kubecron, netinspect, redis, runtime, security], source: "internal/resources/fetch.go; internal/detail/detail.go"}
+  - {switch: rbac.read, group: "", resource: services, verbs: [get, list], extras: [argocd, cnpg, dns, kubeadjust, kubecron, netinspect, redis, runtime, security, storage], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: "", resource: endpoints, verbs: [get, list], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: "", resource: namespaces, verbs: [get, list], extras: [kubeadjust, netinspect, pending], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: "", resource: nodes, verbs: [get, list], extras: [events, kubeadjust, pending], source: "internal/resources/fetch.go; internal/detail/detail.go"}
@@ -222,7 +222,15 @@ needs:
   # the service proxy is refused. `get` is the WebSocket upgrade's verb; see the
   # top of this file.
   - {switch: rbac.exec, group: "", resource: pods/exec, verbs: [create, get], extras: [cnpg, runtime], source: "internal/terminal/exec.go"}
-  - {switch: rbac.exec, group: "", resource: pods/portforward, verbs: [create, get], extras: [argocd, cnpg, dns, kubeadjust, kubecron, netinspect, redis, runtime], source: "internal/forward/forward.go; internal/terminal/portforward.go"}
+  - {switch: rbac.exec, group: "", resource: pods/portforward, verbs: [create, get], extras: [argocd, cnpg, dns, kubeadjust, kubecron, netinspect, redis, runtime, storage], source: "internal/forward/forward.go; internal/terminal/portforward.go"}
+
+  # A debug container: an ephemeral container added to a running pod, from an
+  # image the person picks, then a shell opened in it through pods/exec
+  # (console 0.3.0). The patch cannot be undone - a pod keeps its ephemeral
+  # containers until it goes - and the image may carry any tool. Granted only
+  # while rbac.exec is on as well: the console reviews both and refuses the
+  # debug shell when either is denied.
+  - {switch: rbac.debug, group: "", resource: pods/ephemeralcontainers, verbs: [patch], source: "internal/terminal/debug.go; internal/web/access.go"}
 
   # Prometheus, through the API server's service proxy
   # (/api/v1/namespaces/<ns>/services/<name>:<port>/proxy/...). The console only
@@ -233,7 +241,7 @@ needs:
   # cluster network. The chart cannot know where Prometheus runs, so the
   # narrowing is yours: rbac.prometheusProxyServices names the Services, in the
   # `<name>:<port>` form the console requests, as resourceNames.
-  - {switch: rbac.prometheusProxy, group: "", resource: services/proxy, verbs: [get], resourceNamesFrom: prometheusProxyServices, extras: [dns, kubeadjust, runtime], source: "internal/metrics/prom.go"}
+  - {switch: rbac.prometheusProxy, group: "", resource: services/proxy, verbs: [get], resourceNamesFrom: prometheusProxyServices, extras: [dns, kubeadjust, runtime, storage], source: "internal/metrics/prom.go"}
 
   # The kubelet's own stats API, through the API server's node proxy. It is a
   # proxy to every kubelet on every node - a far wider capability than the page

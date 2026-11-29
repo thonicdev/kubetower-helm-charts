@@ -176,6 +176,7 @@ it from extraSettings.
    Cordon, drain, evict ...... {{ if .Values.rbac.write }}YES - under rbac.write{{ else }}no - rbac.write is false{{ end }}
    Deleting any kind ......... {{ if .Values.rbac.deleteAll }}YES - delete on every kind: treat it as cluster-admin for deletion{{ else }}no - rbac.deleteAll is false{{ end }}
    Pod shells, port-forwards . {{ if .Values.rbac.exec }}YES - a shell in any pod, for everyone who signs in{{ else }}no - rbac.exec is false{{ end }}
+   Debug containers .......... {{ if and .Values.rbac.exec .Values.rbac.debug }}YES - any image added to any pod, for everyone who signs in; it cannot be removed{{ else if .Values.rbac.debug }}NO - rbac.debug needs rbac.exec{{ else }}no - rbac.debug is false{{ end }}
    Prometheus graphs ......... {{ if .Values.rbac.prometheusProxy }}through the service proxy - which reaches every Service's HTTP GETs{{ else if .Values.rbac.exec }}through a port-forward to the Prometheus pod (rbac.prometheusProxy is false){{ else }}NO - rbac.prometheusProxy and rbac.exec are both false{{ end }}
    Node stats via kubelet .... {{ if .Values.rbac.nodeProxy }}YES - and the kubelet API with it: treat it as a shell on every node{{ else }}no - rbac.nodeProxy is false{{ end }}
    Event archive, settings ... {{ if .Values.persistence.enabled }}kept in the PersistentVolumeClaim{{ else }}NO - persistence is off, so the console offers neither{{ end }}
@@ -251,6 +252,11 @@ it from extraSettings.
 
    rbac.exec is ON in this release. Anybody who signs in has a shell in any
    pod in the cluster, holding this pod's ServiceAccount.
+{{- end }}
+{{- if and .Values.rbac.exec .Values.rbac.debug }}
+
+   rbac.debug is ON in this release. Anybody who signs in may add a container
+   from any image to any pod, and the pod keeps it until the pod itself goes.
 {{- end }}
 {{- if .Values.rbac.write }}
 

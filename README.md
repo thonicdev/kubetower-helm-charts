@@ -132,6 +132,7 @@ rbac:
   customResources: false   # browse custom resources (wildcard read)
   write: false             # edit, delete, scale, drain; treat it as cluster-admin
   exec: false              # shells and port-forwards in any pod
+  debug: false             # debug containers, with exec; they cannot be removed
 ```
 
 Other switches: `rbac.deleteAll`, `rbac.nodeProxy`, `rbac.prometheusProxy`.
@@ -232,6 +233,7 @@ The settings people change most. Every other one is described in
 | `rbac.customResources` | `false` | Read every custom resource |
 | `rbac.write` | `false` | Edit and delete (cluster-admin in effect) |
 | `rbac.exec` | `false` | Pod shells and port-forwards |
+| `rbac.debug` | `false` | Debug containers, with `rbac.exec` |
 | `rbac.metrics` | `true` | CPU and memory columns |
 | `extras` | `[]` | Extra pages that may be turned on, e.g. `[argocd]`: [docs/extras.md](docs/extras.md) |
 | `ingress.enabled` | `false` | Create an Ingress |

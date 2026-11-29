@@ -57,7 +57,7 @@ import yaml
 # The switches values.yaml leaves off. Their requests must not be granted by
 # the defaults.
 OFF_BY_DEFAULT = {
-    "rbac.write", "rbac.exec", "rbac.nodeProxy", "rbac.prometheusProxy",
+    "rbac.write", "rbac.exec", "rbac.debug", "rbac.nodeProxy", "rbac.prometheusProxy",
     "rbac.customResources", "rbac.deleteAll",
 }
 
@@ -180,6 +180,8 @@ def switch_on(switch, rbac, extras=()):
         raise SystemExit(f"the list names the switch {switch!r}, which is not a value under rbac")
     if key == "readSecrets":
         return bool(rbac["read"]) and bool(rbac["readSecrets"])
+    if key == "debug":
+        return bool(rbac["exec"]) and bool(rbac["debug"])
     return bool(rbac[key])
 
 
@@ -217,7 +219,8 @@ def name(grant):
 def combinations(defaults, needs):
     """The switch settings the role is rendered with: the defaults, each switch
     alone beside rbac.read, everything on, everything off, the Secrets switch
-    without rbac.read, and the service proxy narrowed."""
+    without rbac.read, the debug switch with and without rbac.exec, and the
+    service proxy narrowed."""
     switches = sorted({n["switch"].removeprefix("rbac.") for n in needs}
                       - {"always"} - {n["switch"] for n in needs if n["switch"].startswith("extras.")})
     out = [("defaults", {})]
@@ -226,6 +229,8 @@ def combinations(defaults, needs):
         ("every switch on", {s: True for s in switches}),
         ("every switch off", {s: False for s in switches}),
         ("rbac.readSecrets without rbac.read", {"read": False, "readSecrets": True}),
+        ("rbac.debug without rbac.exec", {"exec": False, "debug": True}),
+        ("rbac.debug with rbac.exec", {"read": True, "exec": True, "debug": True}),
         ("rbac.prometheusProxy narrowed to one Service",
          {"prometheusProxy": True, "prometheusProxyServices": ["prometheus-server:80"]}),
     ]

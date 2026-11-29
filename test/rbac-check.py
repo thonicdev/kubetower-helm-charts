@@ -55,11 +55,11 @@ NEVER = {"impersonate", "escalate", "bind"}
 # Every toggle on, because a check that only ever sees the defaults never sees
 # the rules the toggles add - which are the dangerous ones.
 EVERYTHING_ON = [
-    "rbac.write=true", "rbac.exec=true", "rbac.nodeProxy=true",
+    "rbac.write=true", "rbac.exec=true", "rbac.debug=true", "rbac.nodeProxy=true",
     "rbac.customResources=true", "rbac.readSecrets=true", "rbac.metrics=true",
     "rbac.prometheusProxy=true", "rbac.deleteAll=true",
     # Every extra the console carries, so their own grants are checked too.
-    "extras={argocd,certmanager,cnpg,dns,events,kubeadjust,kubecron,netinspect,pending,redis,runtime,security}",
+    "extras={argocd,certmanager,cnpg,dns,events,kubeadjust,kubecron,netinspect,pending,redis,runtime,security,storage}",
 ]
 
 
