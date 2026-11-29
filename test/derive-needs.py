@@ -598,6 +598,12 @@ EXTRA_GVRS = {
     ("extras/kubeadjust/workload.go", "target.gvr"):
         ["apps/deployments", "apps/statefulsets", "apps/daemonsets", "batch/cronjobs"],
     ("extras/kubecron/owner.go", "gvr"): ["jobsGVR", "podsGVR"],
+    # Event Intelligence's five reads of edits, one loop over a table, and the
+    # namespaces it asks again, for one object, when a read was narrowed.
+    ("extras/events/objects.go", "k.gvr"): ["hpaGVR", "pdbGVR", "netpolGVR", "ingressGVR", "servicesGVR"],
+    ("extras/events/column.go", "j.gvr"): [
+        "eventsGVR", "replicaSets", "podsGVR", "configMapsGVR",
+        "hpaGVR", "pdbGVR", "netpolGVR", "ingressGVR", "servicesGVR"],
     ("extras/certmanager/certmanager.go", "crd.GVR()"): ["cert-manager.io/certificates"],
     ("extras/certmanager/overview.go", "crd.GVR()"): CERT,
     ("extras/certmanager/chain.go", "crd.GVR()"): CERT,

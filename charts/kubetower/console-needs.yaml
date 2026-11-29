@@ -70,7 +70,7 @@
 
 derivedFrom:
   repository: https://github.com/thonicdev/kubetower
-  commit: 0f82a5e90edd0628ce83d70313e2aec81ea69163
+  commit: 31b80e700bdcd1ba2b4f92ec2205ef9fe2909b89
 
 needs:
   # Asked before every write, exec and forward, about the person signed in. A
@@ -86,7 +86,7 @@ needs:
   # the drawer's get of one object of any of them (internal/detail/detail.go).
   - {switch: rbac.read, group: "", resource: pods, verbs: [get, list], extras: [argocd, cnpg, dns, events, kubeadjust, kubecron, netinspect, pending, redis, runtime, security, storage], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: "", resource: pods/log, verbs: [get], source: "internal/logs/logs.go"}
-  - {switch: rbac.read, group: "", resource: services, verbs: [get, list], extras: [argocd, cnpg, dns, kubeadjust, kubecron, netinspect, redis, runtime, security, storage], source: "internal/resources/fetch.go; internal/detail/detail.go"}
+  - {switch: rbac.read, group: "", resource: services, verbs: [get, list], extras: [argocd, cnpg, dns, events, kubeadjust, kubecron, netinspect, redis, runtime, security, storage], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: "", resource: endpoints, verbs: [get, list], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: "", resource: namespaces, verbs: [get, list], extras: [kubeadjust, netinspect, pending], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: "", resource: nodes, verbs: [get, list], extras: [events, kubeadjust, pending], source: "internal/resources/fetch.go; internal/detail/detail.go"}
@@ -105,12 +105,12 @@ needs:
   - {switch: rbac.read, group: apps, resource: replicasets, verbs: [get, list], extras: [events, kubeadjust, security], source: "internal/resources/fetch.go; internal/detail/detail.go; internal/changes/changes.go"}
   - {switch: rbac.read, group: batch, resource: jobs, verbs: [get, list], extras: [kubeadjust, kubecron, security], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: batch, resource: cronjobs, verbs: [get, list], extras: [kubeadjust, kubecron], source: "internal/resources/fetch.go; internal/detail/detail.go"}
-  - {switch: rbac.read, group: networking.k8s.io, resource: ingresses, verbs: [get, list], extras: [certmanager, security], source: "internal/resources/fetch.go; internal/detail/detail.go"}
+  - {switch: rbac.read, group: networking.k8s.io, resource: ingresses, verbs: [get, list], extras: [certmanager, events, security], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: networking.k8s.io, resource: ingressclasses, verbs: [get, list], source: "internal/resources/fetch.go; internal/detail/detail.go"}
-  - {switch: rbac.read, group: networking.k8s.io, resource: networkpolicies, verbs: [get, list], extras: [netinspect], source: "internal/resources/fetch.go; internal/detail/detail.go"}
+  - {switch: rbac.read, group: networking.k8s.io, resource: networkpolicies, verbs: [get, list], extras: [events, netinspect], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: discovery.k8s.io, resource: endpointslices, verbs: [get, list], extras: [redis], source: "internal/resources/fetch.go; internal/detail/detail.go"}
-  - {switch: rbac.read, group: autoscaling, resource: horizontalpodautoscalers, verbs: [get, list], extras: [kubeadjust], source: "internal/resources/fetch.go; internal/detail/detail.go"}
-  - {switch: rbac.read, group: policy, resource: poddisruptionbudgets, verbs: [get, list], source: "internal/resources/fetch.go; internal/detail/detail.go"}
+  - {switch: rbac.read, group: autoscaling, resource: horizontalpodautoscalers, verbs: [get, list], extras: [events, kubeadjust], source: "internal/resources/fetch.go; internal/detail/detail.go"}
+  - {switch: rbac.read, group: policy, resource: poddisruptionbudgets, verbs: [get, list], extras: [events], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: scheduling.k8s.io, resource: priorityclasses, verbs: [get, list], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: node.k8s.io, resource: runtimeclasses, verbs: [get, list], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: coordination.k8s.io, resource: leases, verbs: [get, list], source: "internal/resources/fetch.go; internal/detail/detail.go"}
