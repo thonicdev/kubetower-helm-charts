@@ -5,6 +5,23 @@ pass your values file again with `-f`. Plain `--reuse-values` keeps only the
 values the previous release stored, so any key a newer chart adds is missing,
 and the render comes out wrong or fails.
 
+## To 0.7.0: debug containers, behind their own switch
+
+Chart 0.7.0 installs console 0.3.0 and adds `rbac.debug` (`patch` on
+`pods/ephemeralcontainers`), off by default and granted only with `rbac.exec`.
+A release with `rbac.exec: true` gets no new grant on upgrade.
+
+**A plain `--reuse-values` upgrade from 0.6.0 fails**: the stored values have
+no `rbac.debug`, and the render stops with `console-needs.yaml names the
+switch "rbac.debug", which is not a value under rbac`. Nothing is applied.
+Upgrade with `--reset-then-reuse-values`, or with your values file (`-f`):
+
+```bash
+helm upgrade kubetower <chart> --version 0.7.0 --reset-then-reuse-values
+```
+
+To turn debug containers on, add `--set rbac.debug=true` (with `rbac.exec`).
+
 ## To 0.4.0: no Secret read by default, and no password in the log
 
 **`rbac.readSecrets` is now `false` by default.** The role no longer grants

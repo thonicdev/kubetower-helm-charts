@@ -212,7 +212,8 @@ rbac:
   # running pod, from an image the person picks, and a shell in it. Off, and
   # granted only while exec is on too. **A debug container cannot be removed**:
   # the pod keeps it until the pod itself goes. The image may carry any tool,
-  # and with `--target` it shares the target container's processes.
+  # and the container picked under "Processes of" in the console's form
+  # shares its processes with it.
   debug: false
 
   # nodes/proxy, which the kubelet-stats page uses for per-node usage where
