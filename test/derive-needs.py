@@ -229,7 +229,8 @@ CLIENT_CALL = re.compile(r'\.(' + CLIENT_RE + r')\(\)')
 TYPED = re.compile(r'\.(' + CLIENT_RE + r')\(\)\s*\.\s*(\w+)' + ARGS + r'\s*\.\s*(\w+)\b')
 TYPED_HELD = re.compile(r'\b(\w+)\s*:?=\s*[\w.]*\.(' + CLIENT_RE + r')\(\)\s*\.\s*(\w+)' + ARGS + r'[ \t]*(?:;|\n|$)')
 REST_CLIENT = re.compile(r'RESTClient\(\)')
-REST_CHAIN = re.compile(r'RESTClient\(\)\s*\.\s*(Get|Post|Put|Patch|Delete)\(\)((?:\s*\.\s*\w+' + ARGS + r')*)')
+# A Patch names its patch type, `Patch(types.StrategicMergePatchType)`.
+REST_CHAIN = re.compile(r'RESTClient\(\)\s*\.\s*(Get|Post|Put|Patch|Delete)\((?:types\.\w+)?\)((?:\s*\.\s*\w+' + ARGS + r')*)')
 REST_HELD = re.compile(r'\b(\w+)(?:\s*,\s*\w+)?\s*:?=\s*[\w.()]*RESTClient\(\)(?:\.\(\*rest\.RESTClient\))?[ \t]*(?:;|\n|$)')
 ABS_PATH = re.compile(r'\bAbsPath\(')
 GVR_VAR = re.compile(r'\b(\w+)\s*(?::=|=)\s*schema\.GroupVersionResource\{([^{}]*)\}')
@@ -543,6 +544,10 @@ HOST_METHODS = {
     # Prometheus: found among the Services, asked through the service proxy,
     # or through a port-forward when the proxy is refused.
     "UsageWindow": [("", "services", "list"), ("", "services/proxy", "get")] + FORWARD,
+    # Each claim's fill, out of Prometheus the same way as UsageWindow. The
+    # review of `list persistentvolumeclaims` before it is about the person,
+    # through the console's gate.
+    "VolumeFill": [("", "services", "list"), ("", "services/proxy", "get")] + FORWARD,
     # CoreDNS: its pods, found across the namespaces, then its metrics from
     # Prometheus the same way as UsageWindow.
     "DNSWindow": [("", "pods", "list"), ("", "services", "list"), ("", "services/proxy", "get")] + FORWARD,
@@ -872,6 +877,8 @@ PROBES = [
      'raw, err := rest.Get().AbsPath("/apis/metrics.k8s.io/v1beta1/namespaces/"+ns+"/pods/"+name).DoRaw(ctx)\n'),
     ("a watch through list options", 'l, err := c.CoreV1().Pods(ns).List(ctx, metav1.ListOptions{Watch: true})\n'),
     ("a raw REST request on a new subresource", 'r := c.CoreV1().RESTClient().Post().Resource("pods").Name(p).SubResource("attach")\n'),
+    ("a typed raw patch on a new subresource",
+     'r := c.CoreV1().RESTClient().Patch(types.JSONPatchType).Resource("pods").Name(p).SubResource("attach")\n'),
     ("a dynamic call on a resource known only at run time", 'l, err := dyn.Resource(somethingElse).List(ctx, opts)\n'),
 ]
 

@@ -208,6 +208,13 @@ rbac:
   # ServiceAccount. This is the single most expensive switch in the file.
   exec: false
 
+  # pods/ephemeralcontainers, `patch` only: a debug container added to a
+  # running pod, from an image the person picks, and a shell in it. Off, and
+  # granted only while exec is on too. **A debug container cannot be removed**:
+  # the pod keeps it until the pod itself goes. The image may carry any tool,
+  # and with `--target` it shares the target container's processes.
+  debug: false
+
   # nodes/proxy, which the kubelet-stats page uses for per-node usage where
   # there is no metrics-server. It is a proxy to every kubelet's API. Off.
   #

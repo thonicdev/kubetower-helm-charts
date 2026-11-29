@@ -21,8 +21,8 @@ One rule is not read-only and is always there: `create` on
 before acting, rather than acting with its own. It asks the cluster a question
 and grants nothing.
 
-Four switches are off and each one is a decision rather than a default:
-`rbac.write`, `rbac.exec`, `rbac.nodeProxy`, `rbac.prometheusProxy`.
+Five switches are off and each one is a decision rather than a default:
+`rbac.write`, `rbac.exec`, `rbac.debug`, `rbac.nodeProxy`, `rbac.prometheusProxy`.
 `rbac.customResources` is off too — the custom-resource browser needs a
 wildcard read, and a wildcard is worth typing out deliberately. So is
 `rbac.deleteAll`, the other wildcard: `delete` on every kind, and no other verb.
@@ -31,6 +31,7 @@ wildcard read, and a wildcard is worth typing out deliberately. So is
 |---|---|
 | `rbac.write` | Edit, create, delete; restart, scale, suspend, resume, trigger; cordon, uncordon and drain a node (`patch` on `nodes`); evict a pod (`create` on `pods/eviction`) |
 | `rbac.exec` | A shell in a pod, a port-forward, and the fallback route to Prometheus |
+| `rbac.debug` | A debug container: `patch` on `pods/ephemeralcontainers`, from an image the person picks, then a shell in it. Granted only with `rbac.exec` on too. A pod keeps its debug containers until it goes |
 | `rbac.prometheusProxy` | Prometheus through the API server's service proxy (`get` on `services/proxy`), which is a proxy to every Service in the cluster unless `rbac.prometheusProxyServices` names yours as `<name>:<port>` |
 | `rbac.nodeProxy` | Per-node usage from the kubelet where there is no metrics-server |
 | `rbac.deleteAll` | Delete on every kind the console shows - Roles and RoleBindings, quotas, custom resources and their definitions, Namespaces, PersistentVolumes, Nodes - where `rbac.write` deletes only the kinds it lists. One rule: `delete` on `*` in `*`. It needs neither `rbac.write` nor `rbac.customResources` |

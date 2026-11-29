@@ -291,6 +291,8 @@ true
 {{- end -}}
 {{- if eq $key "readSecrets" -}}
 {{- and .rbac.read .rbac.readSecrets | toString -}}
+{{- else if eq $key "debug" -}}
+{{- and .rbac.exec .rbac.debug | toString -}}
 {{- else -}}
 {{- index .rbac $key | toString -}}
 {{- end -}}
