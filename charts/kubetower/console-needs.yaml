@@ -70,7 +70,7 @@
 
 derivedFrom:
   repository: https://github.com/thonicdev/kubetower
-  commit: 31b80e700bdcd1ba2b4f92ec2205ef9fe2909b89
+  commit: 9b0089ec747b935a5a3cf3386afcd0807ab282e6
 
 needs:
   # Asked before every write, exec and forward, about the person signed in. A
@@ -284,11 +284,13 @@ needs:
   - {switch: extras.certmanager, group: cert-manager.io, resource: clusterissuers, verbs: [list], source: "extras/certmanager/chain.go"}
   - {switch: extras.certmanager, group: cert-manager.io, resource: issuers, verbs: [list], source: "extras/certmanager/chain.go"}
   # cnpg: CloudNativePG's clusters and what hangs on them: backups, scheduled
-  # backups, poolers, and the logical-replication Databases, Publications and
-  # Subscriptions.
+  # backups, poolers, the logical-replication Databases, Publications and
+  # Subscriptions, and the declarative DatabaseRoles, whose password Secret a
+  # declared database is read through.
   - {switch: extras.cnpg, group: postgresql.cnpg.io, resource: backups, verbs: [list], source: "extras/cnpg/overview.go"}
   - {switch: extras.cnpg, group: postgresql.cnpg.io, resource: clusters, verbs: [list], source: "extras/cnpg/cluster.go; extras/cnpg/overview.go"}
-  - {switch: extras.cnpg, group: postgresql.cnpg.io, resource: databases, verbs: [list], source: "extras/cnpg/overview.go"}
+  - {switch: extras.cnpg, group: postgresql.cnpg.io, resource: databaseroles, verbs: [list], source: "extras/cnpg/roles.go; extras/cnpg/overview.go"}
+  - {switch: extras.cnpg, group: postgresql.cnpg.io, resource: databases, verbs: [list], source: "extras/cnpg/overview.go; extras/cnpg/roles.go"}
   - {switch: extras.cnpg, group: postgresql.cnpg.io, resource: poolers, verbs: [list], source: "extras/cnpg/overview.go"}
   - {switch: extras.cnpg, group: postgresql.cnpg.io, resource: publications, verbs: [list], source: "extras/cnpg/overview.go"}
   - {switch: extras.cnpg, group: postgresql.cnpg.io, resource: scheduledbackups, verbs: [list], source: "extras/cnpg/overview.go"}

@@ -520,7 +520,8 @@ claude:
 # extra's own reads (Argo CD's and Flux's custom resources for `argocd`, the
 # VerticalPodAutoscalers and ControllerRevisions for `kubeadjust`, the
 # ControllerRevisions for `events`, cert-manager's kinds for
-# `certmanager`, CloudNativePG's for `cnpg`, Cilium's and Calico's policies for
+# `certmanager`, CloudNativePG's, DatabaseRoles included, for `cnpg`,
+# Cilium's and Calico's policies for
 # `netinspect`, trivy-operator's, PolicyReport and Kyverno's kinds for
 # `security`) are granted while it is named here,
 # and only then - a page turned on through extraEnv alone gets none. Nothing
