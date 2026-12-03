@@ -611,7 +611,8 @@ EXTRA_GVRS = {
     ("extras/cnpg/cluster.go", "crd.GVR()"): ["postgresql.cnpg.io/clusters"],
     ("extras/cnpg/overview.go", "crd.GVR()"): [
         "postgresql.cnpg.io/" + k for k in
-        ("clusters", "backups", "scheduledbackups", "poolers", "databases", "publications", "subscriptions")],
+        ("clusters", "backups", "scheduledbackups", "poolers", "databases", "databaseroles", "publications",
+         "subscriptions")],
     ("extras/netinspect/read.go", "crd.GVR()"): [
         "crd.projectcalico.org/networkpolicies", "crd.projectcalico.org/globalnetworkpolicies",
         "policy.networking.k8s.io/adminnetworkpolicies", "policy.networking.k8s.io/baselineadminnetworkpolicies"],
@@ -676,6 +677,20 @@ class Extra:
         self.unplaced = []
 
 
+def shadowed(n, body):
+    """Whether, in one function's body, the name n is not the Host: it is
+    not declared an extension.Host there, and is declared as something else -
+    a receiver, a parameter, a loop variable, a short or var declaration."""
+    if re.search(r'\b' + n + r'\s+extension\.Host\b', body):
+        return False
+    return bool(re.search(
+        r'\bfor\s+(?:\w+\s*,\s*)?' + n + r'\s*:=\s*range\b'
+        r'|\b' + n + r'\s*(?:,\s*\w+\s*)*:='
+        r'|,\s*' + n + r'\s*:='
+        r'|\bvar\s+' + n + r'\b'
+        r'|[(,]\s*' + n + r'\s+[*\[\]\w.]+\s*[,)]', body))
+
+
 def scan_extra_files(extra, files):
     """files: (rel, text). Reads every Host call and every ListQuery."""
     gvr_vars, crds = {}, {}
@@ -692,21 +707,29 @@ def scan_extra_files(extra, files):
         scan_file(extra.scan, rel, text)
         at = lambda pos: f"{rel}:{line_of(text, pos)}"
 
+        # Read with strings blanked, so a call spelt inside a string (a
+        # script the extra sends) is not one; and a call is not the Host's in
+        # a function where its name is something else (a loop variable, a
+        # receiver, a parameter of another type).
+        code = re.sub(r'"(?:[^"\\\n]|\\.)*"|`[^`]*`', lambda m: re.sub(r'[^\n]', ' ', m.group(0)), text)
+        funcs = [f.start() for f in re.finditer(r'(?m)^func\b', code)] + [len(code)]
         hosts = set(HOST_PARAM.findall(text)) - {"extension"}
         if hosts:
-            call = re.compile(r'\b(?:' + "|".join(sorted(hosts)) + r')\.(\w+)\(')
-            for m in call.finditer(text):
-                if m.group(1) not in HOST_METHODS:
+            call = re.compile(r'\b(' + "|".join(sorted(hosts)) + r')\.(\w+)\(')
+            for m in call.finditer(code):
+                start = max([f for f in funcs if f <= m.start()], default=0)
+                end = min(f for f in funcs if f > m.start())
+                if shadowed(m.group(1), code[start:end]):
+                    continue
+                if m.group(2) not in HOST_METHODS:
                     extra.unplaced.append((at(m.start()), "a Host method this scan does not know: " + m.group(0)))
                     continue
-                for t in HOST_METHODS[m.group(1)]:
+                for t in HOST_METHODS[m.group(2)]:
                     extra.found[t].add(at(m.start()))
 
         # The kinds crd.GVR() can be: those named in code - not in a string -
         # in the function the ListQuery is in. A file names kinds in messages
         # and in other handlers, and those are not this list.
-        code = re.sub(r'"(?:[^"\\\n]|\\.)*"|`[^`]*`', lambda m: re.sub(r'[^\n]', ' ', m.group(0)), text)
-        funcs = [f.start() for f in re.finditer(r'(?m)^func\b', code)] + [len(code)]
         def named_in(pos):
             start = max([f for f in funcs if f <= pos], default=0)
             end = min(f for f in funcs if f > pos)
@@ -904,6 +927,11 @@ EXTRA_PROBES = [
      'func g() string { return "Flux, serving " + KustomizationKind }\n'
      'func f(h extension.Host) { h.List(r, c, extension.ListQuery{GVR: crd.GVR()}) }\n'),
     ("a Host method the scan does not know",
+     'func f(h extension.Host) { h.Exec(r, c, "ns", "pod") }\n'),
+    ("an unknown Host method after a string spelling a call",
+     'func f(h extension.Host) { s := "h.push(1)"; h.Exec(r, c, "ns", "pod") }\n'),
+    ("an unknown Host method beside a function whose h is a loop variable",
+     'func g(xs []counted) { for _, h := range xs { h.release() } }\n'
      'func f(h extension.Host) { h.Exec(r, c, "ns", "pod") }\n'),
     ("a typed write", 'func f(c kubernetes.Interface) { c.CoreV1().Secrets(ns).Delete(ctx, n, opts) }\n'),
 ]
