@@ -594,6 +594,10 @@ TRIVY = "aquasecurity.github.io/"
 EXTRA_GVRS = {
     ("extras/argocd/owner.go", "t.gvr"): "any-kind",
     ("extras/argocd/tracked.go", "target.gvr"): "any-kind",
+    # The Argo CD column answers a Pod, a ReplicaSet or a Job by the head of
+    # its controller chain: the kind's own list, then its owners' lists.
+    ("extras/argocd/column.go", "t.gvr"): ["podsGVR", "replicaSetsGVR", "jobsGVR"],
+    ("extras/argocd/column.go", "gvr"): ["replicaSetsGVR", "jobsGVR"],
     ("extras/kubeadjust/kubeadjust.go", "kind.gvr"): ["replicaSetsGVR", "jobsGVR"],
     ("extras/kubeadjust/workload.go", "target.gvr"):
         ["apps/deployments", "apps/statefulsets", "apps/daemonsets", "batch/cronjobs"],

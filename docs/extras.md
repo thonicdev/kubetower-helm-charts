@@ -91,7 +91,7 @@ extra never grants a Secret, a port-forward or a proxy.
 
 | Extra | Granted when `extras` names it | Also needs |
 |---|---|---|
-| `argocd` | `list` Argo CD Applications, ApplicationSets, AppProjects; Flux Kustomizations, HelmReleases | `rbac.customResources` for its tab on a custom resource's page; `rbac.readSecrets` and `rbac.exec` for Argo CD's own diff (a token Secret, and a tunnel to argocd-server) |
+| `argocd` | `list` Argo CD Applications, ApplicationSets, AppProjects; Flux Kustomizations, HelmReleases | `rbac.read` for Pods, ReplicaSets and Jobs in its column; `rbac.customResources` for its tab on a custom resource's page; `rbac.readSecrets` and `rbac.exec` for Argo CD's own diff (a token Secret, and a tunnel to argocd-server) |
 | `kubeadjust` | `list` VerticalPodAutoscalers, ControllerRevisions | `rbac.metrics` for live usage; `rbac.prometheusProxy` or `rbac.exec` for the six-hour window; `rbac.nodeProxy` for disk usage |
 | `certmanager` | `list` cert-manager Certificates, CertificateRequests, Issuers, ClusterIssuers; ACME Orders and Challenges | `rbac.read` for Ingresses and the CRD catalogue |
 | `cnpg` | `list` CloudNativePG Clusters, Backups, ScheduledBackups, Poolers, Databases, DatabaseRoles, Publications, Subscriptions | `rbac.read` for Pods, Events and the CRD catalogue; `rbac.exec` for the SQL tunnel and replication-lag commands; `rbac.readSecrets` for the connection Secret; `rbac.nodeProxy` for disk figures |

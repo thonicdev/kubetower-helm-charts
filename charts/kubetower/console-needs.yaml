@@ -70,7 +70,7 @@
 
 derivedFrom:
   repository: https://github.com/thonicdev/kubetower
-  commit: 9b0089ec747b935a5a3cf3386afcd0807ab282e6
+  commit: 36c9c681e25ba9f2d26ada670353a78e3672c70d
 
 needs:
   # Asked before every write, exec and forward, about the person signed in. A
@@ -102,8 +102,8 @@ needs:
   - {switch: rbac.read, group: apps, resource: statefulsets, verbs: [get, list], extras: [kubeadjust, storage], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: apps, resource: daemonsets, verbs: [get, list], extras: [kubeadjust, netinspect], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   # Also the rollout history (internal/changes/changes.go).
-  - {switch: rbac.read, group: apps, resource: replicasets, verbs: [get, list], extras: [events, kubeadjust, security], source: "internal/resources/fetch.go; internal/detail/detail.go; internal/changes/changes.go"}
-  - {switch: rbac.read, group: batch, resource: jobs, verbs: [get, list], extras: [kubeadjust, kubecron, security], source: "internal/resources/fetch.go; internal/detail/detail.go"}
+  - {switch: rbac.read, group: apps, resource: replicasets, verbs: [get, list], extras: [argocd, events, kubeadjust, security], source: "internal/resources/fetch.go; internal/detail/detail.go; internal/changes/changes.go"}
+  - {switch: rbac.read, group: batch, resource: jobs, verbs: [get, list], extras: [argocd, kubeadjust, kubecron, security], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: batch, resource: cronjobs, verbs: [get, list], extras: [kubeadjust, kubecron], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: networking.k8s.io, resource: ingresses, verbs: [get, list], extras: [certmanager, events, security], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: networking.k8s.io, resource: ingressclasses, verbs: [get, list], source: "internal/resources/fetch.go; internal/detail/detail.go"}
