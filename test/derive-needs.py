@@ -681,11 +681,14 @@ class Extra:
         self.unplaced = []
 
 
-def shadowed(n, body):
+def shadowed(n, body, hosts=()):
     """Whether, in one function's body, the name n is not the Host: it is
-    not declared an extension.Host there, and is declared as something else -
-    a receiver, a parameter, a loop variable, a short or var declaration."""
+    not declared an extension.Host there, nor taken from a field that is one
+    (`host := e.host`), and is declared as something else - a receiver, a
+    parameter, a loop variable, a short or var declaration."""
     if re.search(r'\b' + n + r'\s+extension\.Host\b', body):
+        return False
+    if hosts and re.search(r'\b' + n + r'\s*:=\s*\w+\.(?:' + "|".join(sorted(hosts)) + r')\b(?!\s*[.(\[])', body):
         return False
     return bool(re.search(
         r'\bfor\s+(?:\w+\s*,\s*)?' + n + r'\s*:=\s*range\b'
@@ -723,7 +726,7 @@ def scan_extra_files(extra, files):
             for m in call.finditer(code):
                 start = max([f for f in funcs if f <= m.start()], default=0)
                 end = min(f for f in funcs if f > m.start())
-                if shadowed(m.group(1), code[start:end]):
+                if shadowed(m.group(1), code[start:end], hosts):
                     continue
                 if m.group(2) not in HOST_METHODS:
                     extra.unplaced.append((at(m.start()), "a Host method this scan does not know: " + m.group(0)))
@@ -937,6 +940,9 @@ EXTRA_PROBES = [
     ("an unknown Host method beside a function whose h is a loop variable",
      'func g(xs []counted) { for _, h := range xs { h.release() } }\n'
      'func f(h extension.Host) { h.Exec(r, c, "ns", "pod") }\n'),
+    ("an unknown Host method on an alias of a Host field",
+     'type x struct{ host extension.Host }\n'
+     'func (e *x) f() { host := e.host; host.Exec(r, c, "ns", "pod") }\n'),
     ("a typed write", 'func f(c kubernetes.Interface) { c.CoreV1().Secrets(ns).Delete(ctx, n, opts) }\n'),
 ]
 
