@@ -306,7 +306,9 @@ spec:
             #          under the desktop profile, the assistant's configuration
             #   /tmp   os.TempDir(): the terminal's work root
             #          (/tmp/kubetower-<uid>, its sessions and its read-only
-            #          shims) and the per-context AWS homes (/tmp/kubetower-aws)
+            #          shims) and the per-context AWS homes
+            #          (/tmp/kubetower-aws-<uid>: the chart sets no
+            #          XDG_RUNTIME_DIR, the console's other place for them)
             #
             # Both start empty at every start, which is what each of them is
             # for: nothing there is meant to outlive the process.

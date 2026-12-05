@@ -70,7 +70,7 @@
 
 derivedFrom:
   repository: https://github.com/thonicdev/kubetower
-  commit: 12ad953e8edde9502f4ad6d2cf3d43f3ae9b767f
+  commit: d67b1cc824889830e4c0b34bb4826487c06342a9
 
 needs:
   # Asked before every write, exec and forward, about the person signed in. A
@@ -86,7 +86,7 @@ needs:
   # the drawer's get of one object of any of them (internal/detail/detail.go).
   - {switch: rbac.read, group: "", resource: pods, verbs: [get, list], extras: [argocd, cnpg, dns, events, kubeadjust, kubecron, netinspect, pending, redis, runtime, security, storage], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: "", resource: pods/log, verbs: [get], source: "internal/logs/logs.go"}
-  - {switch: rbac.read, group: "", resource: services, verbs: [get, list], extras: [argocd, cnpg, dns, kubeadjust, kubecron, netinspect, redis, runtime, security, storage], source: "internal/resources/fetch.go; internal/detail/detail.go"}
+  - {switch: rbac.read, group: "", resource: services, verbs: [get, list], extras: [argocd, cnpg, dns, events, kubeadjust, kubecron, netinspect, redis, runtime, security, storage], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: "", resource: endpoints, verbs: [get, list], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: "", resource: namespaces, verbs: [get, list], extras: [kubeadjust, netinspect, pending], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: "", resource: nodes, verbs: [get, list], extras: [events, kubeadjust, pending], source: "internal/resources/fetch.go; internal/detail/detail.go"}
@@ -102,15 +102,15 @@ needs:
   - {switch: rbac.read, group: apps, resource: statefulsets, verbs: [get, list], extras: [kubeadjust, storage], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: apps, resource: daemonsets, verbs: [get, list], extras: [kubeadjust, netinspect], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   # Also the rollout history (internal/changes/changes.go).
-  - {switch: rbac.read, group: apps, resource: replicasets, verbs: [get, list], extras: [events, kubeadjust, security], source: "internal/resources/fetch.go; internal/detail/detail.go; internal/changes/changes.go"}
-  - {switch: rbac.read, group: batch, resource: jobs, verbs: [get, list], extras: [kubeadjust, kubecron, security], source: "internal/resources/fetch.go; internal/detail/detail.go"}
+  - {switch: rbac.read, group: apps, resource: replicasets, verbs: [get, list], extras: [argocd, events, kubeadjust, security], source: "internal/resources/fetch.go; internal/detail/detail.go; internal/changes/changes.go"}
+  - {switch: rbac.read, group: batch, resource: jobs, verbs: [get, list], extras: [argocd, kubeadjust, kubecron, security], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: batch, resource: cronjobs, verbs: [get, list], extras: [kubeadjust, kubecron], source: "internal/resources/fetch.go; internal/detail/detail.go"}
-  - {switch: rbac.read, group: networking.k8s.io, resource: ingresses, verbs: [get, list], extras: [certmanager, security], source: "internal/resources/fetch.go; internal/detail/detail.go"}
+  - {switch: rbac.read, group: networking.k8s.io, resource: ingresses, verbs: [get, list], extras: [certmanager, events, security], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: networking.k8s.io, resource: ingressclasses, verbs: [get, list], source: "internal/resources/fetch.go; internal/detail/detail.go"}
-  - {switch: rbac.read, group: networking.k8s.io, resource: networkpolicies, verbs: [get, list], extras: [netinspect], source: "internal/resources/fetch.go; internal/detail/detail.go"}
+  - {switch: rbac.read, group: networking.k8s.io, resource: networkpolicies, verbs: [get, list], extras: [events, netinspect], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: discovery.k8s.io, resource: endpointslices, verbs: [get, list], extras: [redis], source: "internal/resources/fetch.go; internal/detail/detail.go"}
-  - {switch: rbac.read, group: autoscaling, resource: horizontalpodautoscalers, verbs: [get, list], extras: [kubeadjust], source: "internal/resources/fetch.go; internal/detail/detail.go"}
-  - {switch: rbac.read, group: policy, resource: poddisruptionbudgets, verbs: [get, list], source: "internal/resources/fetch.go; internal/detail/detail.go"}
+  - {switch: rbac.read, group: autoscaling, resource: horizontalpodautoscalers, verbs: [get, list], extras: [events, kubeadjust], source: "internal/resources/fetch.go; internal/detail/detail.go"}
+  - {switch: rbac.read, group: policy, resource: poddisruptionbudgets, verbs: [get, list], extras: [events], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: scheduling.k8s.io, resource: priorityclasses, verbs: [get, list], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: node.k8s.io, resource: runtimeclasses, verbs: [get, list], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: coordination.k8s.io, resource: leases, verbs: [get, list], source: "internal/resources/fetch.go; internal/detail/detail.go"}
@@ -269,6 +269,10 @@ needs:
   # across its rollouts.
   - {switch: extras.kubeadjust, group: autoscaling.k8s.io, resource: verticalpodautoscalers, verbs: [list], source: "extras/kubeadjust/kubeadjust.go"}
   - {switch: extras.kubeadjust, group: apps, resource: controllerrevisions, verbs: [list], source: "extras/kubeadjust/kubeadjust.go"}
+  # events: the same ControllerRevisions, for a StatefulSet's and a
+  # DaemonSet's rollouts on the timeline. Refused, the page says so and shows
+  # the rest.
+  - {switch: extras.events, group: apps, resource: controllerrevisions, verbs: [list], source: "extras/events/aggregate.go; extras/events/events.go"}
   # certmanager: cert-manager's Certificates, CertificateRequests, Issuers,
   # ClusterIssuers, and ACME Orders and Challenges, which the page draws as one
   # issuance chain. An issuer of another group, named by a certificate's
@@ -280,11 +284,13 @@ needs:
   - {switch: extras.certmanager, group: cert-manager.io, resource: clusterissuers, verbs: [list], source: "extras/certmanager/chain.go"}
   - {switch: extras.certmanager, group: cert-manager.io, resource: issuers, verbs: [list], source: "extras/certmanager/chain.go"}
   # cnpg: CloudNativePG's clusters and what hangs on them: backups, scheduled
-  # backups, poolers, and the logical-replication Databases, Publications and
-  # Subscriptions.
+  # backups, poolers, the logical-replication Databases, Publications and
+  # Subscriptions, and the declarative DatabaseRoles, whose password Secret a
+  # declared database is read through.
   - {switch: extras.cnpg, group: postgresql.cnpg.io, resource: backups, verbs: [list], source: "extras/cnpg/overview.go"}
   - {switch: extras.cnpg, group: postgresql.cnpg.io, resource: clusters, verbs: [list], source: "extras/cnpg/cluster.go; extras/cnpg/overview.go"}
-  - {switch: extras.cnpg, group: postgresql.cnpg.io, resource: databases, verbs: [list], source: "extras/cnpg/overview.go"}
+  - {switch: extras.cnpg, group: postgresql.cnpg.io, resource: databaseroles, verbs: [list], source: "extras/cnpg/roles.go; extras/cnpg/overview.go"}
+  - {switch: extras.cnpg, group: postgresql.cnpg.io, resource: databases, verbs: [list], source: "extras/cnpg/overview.go; extras/cnpg/roles.go"}
   - {switch: extras.cnpg, group: postgresql.cnpg.io, resource: poolers, verbs: [list], source: "extras/cnpg/overview.go"}
   - {switch: extras.cnpg, group: postgresql.cnpg.io, resource: publications, verbs: [list], source: "extras/cnpg/overview.go"}
   - {switch: extras.cnpg, group: postgresql.cnpg.io, resource: scheduledbackups, verbs: [list], source: "extras/cnpg/overview.go"}

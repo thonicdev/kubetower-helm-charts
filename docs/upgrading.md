@@ -5,6 +5,14 @@ pass your values file again with `-f`. Plain `--reuse-values` keeps only the
 values the previous release stored, so any key a newer chart adds is missing,
 and the render comes out wrong or fails.
 
+## To 0.8.0: console 0.5.0, and three extras named on their reads
+
+Chart 0.8.0 installs console 0.5.0. Its role grants `list` on
+`controllerrevisions` to `events` and on CloudNativePG's `databaseroles` to
+`cnpg`, each while `extras` names it, and records that the Argo CD column
+reads ReplicaSets and Jobs, which `rbac.read` already grants. No value is
+added or renamed: a plain upgrade works.
+
 ## To 0.7.0: debug containers, behind their own switch
 
 Chart 0.7.0 installs console 0.3.0 and adds `rbac.debug` (`patch` on

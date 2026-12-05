@@ -6,7 +6,8 @@ That file lists what the console in thonicdev/kubetower asks the cluster for,
 request by request, with the switch in values.yaml that grants each one and
 the source file that makes it. This template writes it out as rules and adds
 nothing of its own: one rule per switch, API group, verb set and narrowing,
-in the order the file lists them. Read the file for why each grant exists.
+in the order the file lists them, a resource two switches grant alike in the
+first rule only. Read the file for why each grant exists.
 
 An extra's own lines (`switch: extras.<key>`) are granted while `extras`
 names that extra, and only then.
@@ -35,12 +36,16 @@ anybody gets; with the shared password, its holder gets all of it.
 {{- end }}
 {{- $order := list }}
 {{- $rules := dict }}
+{{- $granted := dict }}
 {{- range $needs }}
 {{- if eq (include "kubetower.rbacSwitch" (dict "switch" .switch "rbac" $.Values.rbac "extras" $.Values.extras)) "true" }}
 {{- $names := list }}
 {{- with .resourceNamesFrom }}
 {{- $names = index $.Values.rbac . | default list }}
 {{- end }}
+{{- $grant := printf "%s|%s|%s|%s" .group .resource (join "," .verbs) (join "," $names) }}
+{{- if not (hasKey $granted $grant) }}
+{{- $_ := set $granted $grant true }}
 {{- $key := printf "%s|%s|%s|%s" .switch .group (join "," .verbs) (join "," $names) }}
 {{- if not (hasKey $rules $key) }}
 {{- $order = append $order $key }}
@@ -48,6 +53,7 @@ anybody gets; with the shared password, its holder gets all of it.
 {{- end }}
 {{- $rule := get $rules $key }}
 {{- $_ := set $rule "resources" (append $rule.resources .resource) }}
+{{- end }}
 {{- end }}
 {{- end }}
 apiVersion: rbac.authorization.k8s.io/v1
