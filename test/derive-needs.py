@@ -170,6 +170,15 @@ DYNAMIC_CLIENT = {
     ("internal/web/apiprereq.go", "found.resource"): "the Application get of the Argo CD prerequisite, reviewed in the same file",
 }
 
+# A typed client handed to a function instead of called where it is made: the
+# file, the function it is handed to, and what that function calls on it. The
+# function's parameter is an interface naming those methods alone.
+HANDED_CLIENT = {
+    # The tool container's wait polls the pod with Get until the container
+    # runs (terminal.WaitTools, whose parameter has Get only).
+    ("internal/web/hosttools.go", "terminal.WaitTools"): [("", "pods", "get")],
+}
+
 # A helper call building an access review whose verb is not written at the
 # call: the file and the call's arguments.
 DYNAMIC_HELPER = {
@@ -282,6 +291,7 @@ class Scan:
         self.write_verbs = set()           # (verb, subresource)
         self.file_gvrs = defaultdict(set)  # file -> {(group, resource)}
         self.native = {}                   # (group, resource) -> file:line, from NATIVE_FILE
+        self.handed = set()                # HANDED_CLIENT entries met
         self.files = 0
 
     def add(self, group, resource, verb, where):
@@ -397,7 +407,16 @@ def scan_file(scan, rel, text):
             else:
                 unplaced(u, u.group(0))
     for m in CLIENT_CALL.finditer(text):
-        if m.start() not in consumed:
+        if m.start() in consumed:
+            continue
+        line_start = text.rfind("\n", 0, m.start()) + 1
+        callee = re.search(r'([\w.]+)\((?:[^()]|\([^()]*\))*$', text[line_start:m.start()])
+        key = (rel, callee.group(1)) if callee else None
+        if key in HANDED_CLIENT:
+            scan.handed.add(key)
+            for group, resource, verb in HANDED_CLIENT[key]:
+                scan.add(group, resource, verb, at(m))
+        else:
             unplaced(m, text[m.start():m.start() + 120])
 
     # Raw REST requests.
@@ -567,6 +586,14 @@ HOST_METHODS = {
     # as `get` on the subresource as well as `create`.
     "Exec": [("", "pods/exec", "create"), ("", "pods/exec", "get")],
     "ExecStream": [("", "pods/exec", "create"), ("", "pods/exec", "get")],
+    # A tool container beside one container of a pod (console 0.6.0): the
+    # patch that adds it and the exec every use of it is, both reviewed for the
+    # person first; the pod read; the user its target runs as, asked by an
+    # exec; the pod's memory headroom from metrics-server; then the pod read
+    # until the container runs.
+    "Tools": [("", "pods/ephemeralcontainers", "patch"), ("", "pods", "get"),
+              ("", "pods/exec", "create"), ("", "pods/exec", "get"),
+              ("metrics.k8s.io", "pods", "list")],
     # The extension's own saved setting: the console's state, not the cluster.
     "Setting": [],
 }
@@ -1075,6 +1102,13 @@ def main():
         print(f"FAIL  {len(scan.unplaced)} site(s) this scan cannot read, and which no table in it places:")
         for where, what in scan.unplaced:
             print(f"        {where}  {what}")
+
+    unmet = sorted(set(HANDED_CLIENT) - scan.handed)
+    if unmet:
+        ok = False
+        print(f"FAIL  HANDED_CLIENT names {len(unmet)} call(s) the console no longer makes - the table is behind the source:")
+        for rel, callee in unmet:
+            print(f"        {rel}  {callee}")
 
     unlisted, unasked = compare(requests, choices, needs)
     print(f"{'FAIL' if unlisted else 'ok  '}  every request the console makes is in {args.needs}"

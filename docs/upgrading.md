@@ -5,6 +5,15 @@ pass your values file again with `-f`. Plain `--reuse-values` keeps only the
 values the previous release stored, so any key a newer chart adds is missing,
 and the render comes out wrong or fails.
 
+## To 0.9.0: console 0.6.0, and the Runtime Inspector's tool container
+
+Chart 0.9.0 installs console 0.6.0. With `extras` naming `runtime`, its role
+grants that extra `patch` on `pods/ephemeralcontainers` while `rbac.debug` is
+on, so the Runtime Inspector can add its tool container (the kubetower-tools
+image) beside a container with no shell or no JDK. `rbac.debug` stays off by
+default and is granted only with `rbac.exec`: a release with `rbac.debug: false`
+gets no new grant. No value is added or renamed: a plain upgrade works.
+
 ## To 0.8.0: console 0.5.0, and three extras named on their reads
 
 Chart 0.8.0 installs console 0.5.0. Its role grants `list` on
