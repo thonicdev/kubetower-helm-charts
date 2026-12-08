@@ -70,7 +70,7 @@
 
 derivedFrom:
   repository: https://github.com/thonicdev/kubetower
-  commit: d67b1cc824889830e4c0b34bb4826487c06342a9
+  commit: 0b43f3c7a3a13071b9608873d14e54f5b1124cd1
 
 needs:
   # Asked before every write, exec and forward, about the person signed in. A
@@ -229,8 +229,11 @@ needs:
   # (console 0.3.0). The patch cannot be undone - a pod keeps its ephemeral
   # containers until it goes - and the image may carry any tool. Granted only
   # while rbac.exec is on as well: the console reviews both and refuses the
-  # debug shell when either is denied.
-  - {switch: rbac.debug, group: "", resource: pods/ephemeralcontainers, verbs: [patch], source: "internal/terminal/debug.go; internal/web/access.go"}
+  # debug shell when either is denied. The Runtime Inspector's tool container
+  # is one too (console 0.6.0): the kubetower-tools image, pinned by digest,
+  # added beside a container with no shell or no JDK on a confirmed click, and
+  # used through pods/exec.
+  - {switch: rbac.debug, group: "", resource: pods/ephemeralcontainers, verbs: [patch], extras: [runtime], source: "internal/terminal/debug.go; internal/web/access.go; internal/web/hosttools.go"}
 
   # Prometheus, through the API server's service proxy
   # (/api/v1/namespaces/<ns>/services/<name>:<port>/proxy/...). The console only

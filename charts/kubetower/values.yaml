@@ -213,7 +213,9 @@ rbac:
   # granted only while exec is on too. **A debug container cannot be removed**:
   # the pod keeps it until the pod itself goes. The image may carry any tool,
   # and the container picked under "Processes of" in the console's form
-  # shares its processes with it.
+  # shares its processes with it. With `extras` naming `runtime`, it also lets
+  # the Runtime Inspector add its tool container (the kubetower-tools image)
+  # beside a container with no shell or no JDK.
   debug: false
 
   # nodes/proxy, which the kubelet-stats page uses for per-node usage where
