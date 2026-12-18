@@ -55,14 +55,22 @@ key `extras:` in values.yaml names. An extra reaches the cluster only through
 A Host method this scan does not know, a `ListQuery` GVR it cannot place and
 `crd.GVR()` in a file naming no custom resource each fail the run.
 
-The Host is followed, within one function, through every name bound to it:
-a Host field under any path, in parentheses or through a pointer; another
-name already bound; a type assertion to `ExecStreamer` or `PodForwarder`; in
-a short, var, multiple or if/switch init assignment, closures included. A
-use it cannot follow fails the run instead: a method value, a type assertion
-or switch to anything else, a getter returning it, a package-level alias, an
-embedded Host. Known limits, which can still pass: a Host kept in a map, a
-slice or a channel, or returned by a function that is not a plain getter.
+Comments, strings and runes are first blanked in one lexical pass, as Go's
+scanner reads them. The Host's names are those declared of one of its types
+anywhere in the extra's package, grouped names included. A call through a
+field (`e.host.X(`, `(e.host).X(`, `e.host.(extension.ExecStreamer).X(`) is
+the Host's in any function; a bare name is, where nothing else declares it,
+and so is every name bound to it within the function: a Host field under any
+path, in parentheses or through a pointer; another name already bound; a
+type assertion to `ExecStreamer` or `PodForwarder`; in a short, var,
+multiple or if/else if/switch/for init assignment, closures included. A use
+it cannot follow fails the run instead: a method value, a type assertion or
+switch to anything else, a getter returning it, a package-level alias
+anywhere in a file, an embedded Host, an interface of the extra's own that
+declares one of the Host's methods. Known limits, which can still pass: a
+Host kept in a map, a slice or a channel; returned by a function that is not
+a plain getter; bound by a statement written on one line with the function
+or block that holds it, which gofmt never writes.
 
 **What it compares.** Every request the console's own code makes must be in
 the list, under a switch other than an extra's. Every line in
@@ -700,7 +708,50 @@ CRD_CONST = re.compile(r'\b(\w+Kind)\s*=\s*"([a-z0-9-]+)\.([a-z0-9-]+(?:\.[a-z0-
 # The Host's types: Host itself, and the interfaces an extra reaches it through
 # by a type assertion (extension/execstream.go, the pod forwarder).
 HOST_TYPE = re.compile(r'\*?extension\.(?:Host|ExecStreamer|PodForwarder)\b')
-HOST_PARAM = re.compile(r'\b(\w+)\s+' + HOST_TYPE.pattern)
+# A declaration of names of one of the Host's types: a struct field, a
+# parameter, a package or local var, grouped names included (`a, b
+# extension.Host`). It starts a line or follows ( , { ;, so a type before the
+# names (`x int, h extension.Host`) is not read as one of them.
+HOST_PARAM = re.compile(r'(?:^|(?<=[(,{;]))\s*(?:var\s+)?((?:\w+\s*,\s*)*\w+)\s+' + HOST_TYPE.pattern, re.M)
+
+
+def host_names(code):
+    """Every name declared of one of the Host's types in code."""
+    return {n.strip() for m in HOST_PARAM.finditer(code) for n in m.group(1).split(",")} - {"extension"}
+
+
+def blank_go(text):
+    """text with every comment, string and rune literal replaced by spaces,
+    its line ends kept, so every position stays the source's: one pass, as Go's
+    own scanner reads it, so a quote inside a comment or a comment marker inside
+    a string or a rune cannot start what it does not."""
+    out, i, n = list(text), 0, len(text)
+    def wipe(a, b):
+        for k in range(a, b):
+            if out[k] != "\n":
+                out[k] = " "
+    while i < n:
+        c = text[i]
+        if text.startswith("//", i):
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+        elif c == "`":
+            j = text.find("`", i + 1)
+            j = n if j < 0 else j + 1
+        elif c in "\"'":
+            j = i + 1
+            while j < n and text[j] != c and text[j] != "\n":
+                j += 2 if text[j] == "\\" else 1
+            j = min(j + 1, n)
+        else:
+            i += 1
+            continue
+        wipe(i, j)
+        i = j
+    return "".join(out)
 HOST_ASSERT = re.compile(r'([\w.]+)\.\(extension\.(?:Host|ExecStreamer|PodForwarder)\)')
 
 
@@ -762,8 +813,12 @@ STATEMENT = re.compile(r'^\s*(?:(?:else\s+)?if\s+|switch\s+|for\s+)?(?:var\s+)?'
                        r'(\w+(?:\s*,\s*\w+)*)(?:\s+[*\[\]\w.]+)?\s*:?=\s*(.+?)\s*$')
 
 
-def statements(body):
-    return re.split(r'[;{}\n]', body)
+def statements(body, braces=True):
+    """body cut into statements at ; and line ends, and at { } too unless
+    braces is false: the cut at braces makes an if's init and a closure's first
+    line statements of their own, the line without it keeps a composite literal
+    (`keys, host := []string{"a"}, e.host`) whole."""
+    return re.split(r'[;{}\n]' if braces else r'[;\n]', body)
 
 
 def aliases(body, hosts):
@@ -779,7 +834,7 @@ def aliases(body, hosts):
     while True:
         names_now = set(hosts) | found
         new = set()
-        for st in statements(body):
+        for st in statements(body) + statements(body, braces=False):
             m = STATEMENT.match(st)
             if not m:
                 continue
@@ -801,12 +856,13 @@ def aliases(body, hosts):
         found |= new
 
 
-def unfollowed(body, names, hosts, preamble=False):
+def unfollowed(body, names, hosts):
     """The uses of the Host this scan cannot follow, each a line to refuse:
     a method value, a type assertion or switch to anything but the Host's
     interfaces, a getter that returns it, a package-level alias, an embedded
     Host. Passing it as an argument or a field value is not one: the
-    receiving side declares a Host type and is read there."""
+    receiving side declares a Host type and is read there. The package level
+    and the extra's own interfaces are `package_level` and `own_interfaces`."""
     out = []
     pos = 0
     for st in statements(body):
@@ -828,11 +884,52 @@ def unfollowed(body, names, hosts, preamble=False):
             v = re.sub(r'[\s()*]', '', v)
             if re.fullmatch(r'[\w.]*\.(?:' + fields + r')', v) or v in names:
                 out.append((m.start(), "a getter that returns the Host, not followed: " + m.group(0).strip()))
-    if preamble:
-        for st in statements(body):
-            m = STATEMENT.match(st)
-            if m and re.search(r'[\w.]*\.(?:' + fields + r')\b', re.sub(r'[\s()*]', '', m.group(2))):
-                out.append((body.find(st), "a package-level alias of the Host, not followed: " + st.strip()))
+    return out
+
+
+def depth_zero_lines(code):
+    """(position, line) of each line of code that starts outside every
+    brace: the package level, a grouped `var (` block's lines included."""
+    out, depth, pos = [], 0, 0
+    for line in code.split("\n"):
+        if depth == 0:
+            out.append((pos, line))
+        depth += line.count("{") - line.count("}")
+        pos += len(line) + 1
+    return out
+
+
+def package_level(code, hosts):
+    """The package-level aliases of the Host in one file, anywhere in it:
+    `var c = reg.host`, `var c, d = x, reg.host`, in a `var (` group too."""
+    out = []
+    if not hosts:
+        return out
+    field = re.compile(r'[\w.]*\.(?:' + "|".join(sorted(hosts)) + r')|(?:' + "|".join(sorted(hosts)) + r')')
+    for pos, line in depth_zero_lines(code):
+        m = re.match(r'\s*(?:var\s+)?(\w+(?:\s*,\s*\w+)*)(?:\s+[*\[\]\w.]+)?\s*=\s*(.+?)\s*$', line)
+        if not m or line.lstrip().startswith(("func", "type", "import", "package", "const")):
+            continue
+        for v in split_top(m.group(2)):
+            v = re.sub(r'[\s()*]', '', v)
+            a = HOST_ASSERT.fullmatch(v)
+            if field.fullmatch(a.group(1) if a else v):
+                out.append((pos, "a package-level alias of the Host, not followed: " + line.strip()))
+                break
+    return out
+
+
+def own_interfaces(code):
+    """An interface the extra declares with a method of the Host's: a value
+    of it may be the Host under another type, which this scan does not
+    follow."""
+    out = []
+    for m in re.finditer(r'\binterface\s*\{', code):
+        body = braced(code, m.end() - 1)
+        for name in re.findall(r'(?m)^\s*([A-Z]\w*)\s*\(', body) + re.findall(r'[{;]\s*([A-Z]\w*)\s*\(', body):
+            if name in HOST_METHODS:
+                out.append((m.start(), f"an interface of the extra's own with the Host's {name}, not followed"))
+                break
     return out
 
 
@@ -847,6 +944,11 @@ def scan_extra_files(extra, files):
                 gvr_vars[m.group(1)] = fields
         for m in CRD_CONST.finditer(text):
             crds[m.group(1)] = (m.group(3), m.group(2))
+    # The Host's names across the package: a field declared in one file is
+    # called in another.
+    package_hosts = set()
+    for rel, text in files:
+        package_hosts |= host_names(blank_go(text))
     for rel, text in files:
         text = re.sub(r'(?m)^[ \t]*//.*$', '', text)
         scan_file(extra.scan, rel, text)
@@ -856,26 +958,38 @@ def scan_extra_files(extra, files):
         # script the extra sends) is not one; and a call is not the Host's in
         # a function where its name is something else (a loop variable, a
         # receiver, a parameter of another type).
-        # Comments at the end of a line are blanked too, once the strings are, so
-        # every position stays the source's.
-        code = re.sub(r'"(?:[^"\\\n]|\\.)*"|`[^`]*`', lambda m: re.sub(r'[^\n]', ' ', m.group(0)), text)
-        code = re.sub(r'//[^\n]*', lambda m: " " * len(m.group(0)), code)
+        # Comments, strings and runes are blanked in one lexical pass, every
+        # position kept the source's.
+        code = blank_go(text)
         funcs = [f.start() for f in re.finditer(r'(?m)^func\b', code)] + [len(code)]
-        hosts = set(HOST_PARAM.findall(code)) - {"extension"}
+        hosts = package_hosts
+        for pos, why in package_level(code, hosts) + own_interfaces(code):
+            extra.unplaced.append((at(pos), why))
+        # A call through a field (`e.host.X(`, `(e.host).X(`, `e.host.(extension.ExecStreamer).X(`)
+        # is the Host's whatever a local of the same name is; a bare name is
+        # the Host's where it is not shadowed.
+        tail = r'\)?(?:\.\(\s*' + HOST_TYPE.pattern + r'\s*\))?\.(\w+)\('
         for start, end in zip([0] + funcs[:-1], funcs):
             body = code[start:end]
             names = {n for n in hosts | aliases(body, hosts) if not shadowed(n, body, hosts)} if hosts else set()
-            for pos, why in unfollowed(body, names, hosts, preamble=start == 0):
+            for pos, why in unfollowed(body, names, hosts):
                 extra.unplaced.append((at(start + pos), why))
-            if not names:
-                continue
-            call = re.compile(r'\b(' + "|".join(sorted(names)) + r')\.(\w+)\(')
-            for m in call.finditer(code, start, end):
-                if m.group(2) not in HOST_METHODS:
-                    extra.unplaced.append((at(m.start()), "a Host method this scan does not know: " + m.group(0)))
-                    continue
-                for t in HOST_METHODS[m.group(2)]:
-                    extra.found[t].add(at(m.start()))
+            calls = []
+            if hosts:
+                calls.append(re.compile(r'\.(' + "|".join(sorted(hosts)) + r')' + tail))
+            if names:
+                calls.append(re.compile(r'(?<![.\w])(' + "|".join(sorted(names)) + r')' + tail))
+            seen = set()
+            for call in calls:
+                for m in call.finditer(code, start, end):
+                    if m.end() in seen:
+                        continue
+                    seen.add(m.end())
+                    if m.group(2) not in HOST_METHODS:
+                        extra.unplaced.append((at(m.start()), "a Host method this scan does not know: " + m.group(0)))
+                        continue
+                    for t in HOST_METHODS[m.group(2)]:
+                        extra.found[t].add(at(m.start()))
 
         # The kinds crd.GVR() can be: those named in code - not in a string -
         # in the function the ListQuery is in. A file names kinds in messages
@@ -1136,6 +1250,53 @@ EXTRA_PROBES = [
      'type x struct{ host extension.Host }\nvar global = registry.host\nfunc f() {}\n'),
     ("an embedded Host",
      'type x struct{ extension.Host }\nfunc (e *x) f() { e.Reveal(r, c, "ns", "s", "k") }\n'),
+    ("an alias before a block comment",
+     'type x struct{ host extension.Host }\n'
+     'func (e *x) f() {\n\thost := e.host /* the console */\n\thost.Reveal(r, c, "ns", "s", "k")\n}\n'),
+    ("a Host field after a backtick rune",
+     'var tick = \'`\'\n\ntype x struct {\n\thost extension.Host\n\tname string `json:"name"`\n}\n'
+     'func (e *x) f() { e.host.Reveal(r, c, "ns", "s", "k") }\n'),
+    ("a Host field called in another file",
+     'type x struct{ host extension.Host }\n'
+     '\n#FILE\n'
+     'func (e *x) f() { e.host.Reveal(r, c, "ns", "s", "k") }\n'),
+    ("a Host field called where a local has its name",
+     'type x struct{ host extension.Host }\n'
+     'func (e *x) f(host string) { _ = host; e.host.Reveal(r, c, "ns", "s", "k") }\n'),
+    ("grouped Host parameters",
+     'func f(x int, a, b extension.Host) { a.Reveal(r, c, "ns", "s", "k") }\n'),
+    ("a Host field in parentheses",
+     'type x struct{ host extension.Host }\n'
+     'func (e *x) f() { (e.host).Reveal(r, c, "ns", "s", "k") }\n'),
+    ("a type assertion called at once",
+     'type x struct{ host extension.Host }\n'
+     'func (e *x) f() { e.host.(extension.ExecStreamer).ExecStream(r, c, q, w, 1) }\n'),
+    ("an alias beside a composite literal",
+     'type x struct{ host extension.Host }\n'
+     'func (e *x) f() {\n\tkeys, host := []string{"a"}, e.host\n\t_ = keys\n\thost.Reveal(r, c, "ns", "s", "k")\n}\n'),
+    ("an alias in an else if's init",
+     'type x struct{ host extension.Host }\n'
+     'func (e *x) f(ok bool) { if ok { } else if c := e.host; c != nil { c.Reveal(r, c, "ns", "s", "k") } }\n'),
+    ("an alias in a switch's init",
+     'type x struct{ host extension.Host }\n'
+     'func (e *x) f() { switch c := e.host; { default: c.Reveal(r, c, "ns", "s", "k") } }\n'),
+    ("an alias in a for's init",
+     'type x struct{ host extension.Host }\n'
+     'func (e *x) f() { for c := e.host; c != nil; { c.Reveal(r, c, "ns", "s", "k"); break } }\n'),
+    ("a pod forwarder parameter",
+     'func f(p extension.PodForwarder) { p.ForwardPod(r, c, "ns", "p", 8080) }\n'),
+    ("a pointer to the Host",
+     'type x struct{ host *extension.Host }\n'
+     'func (e *x) f() { c := e.host; c.Reveal(r, c, "ns", "s", "k") }\n'),
+    ("a package-level alias after a function",
+     'type x struct{ host extension.Host }\n'
+     'func g() {}\n\nvar c = reg.host\n\nfunc f() { c.Reveal(r, c, "ns", "s", "k") }\n'),
+    ("a package-level alias in a var group",
+     'type x struct{ host extension.Host }\n'
+     'func g() {}\n\nvar (\n\tn = 1\n\tc = reg.host\n)\n'),
+    ("an interface of the extra's own with a Host method",
+     'type secrets interface {\n\tConfiguredSecret(r *http.Request) ([]byte, error)\n}\n'
+     'type x struct{ s secrets }\nfunc (e *x) f() { e.s.ConfiguredSecret(r) }\n'),
     ("a typed write", 'func f(c kubernetes.Interface) { c.CoreV1().Secrets(ns).Delete(ctx, n, opts) }\n'),
 ]
 
@@ -1144,6 +1305,9 @@ EXTRA_PROBES = [
 # request to the probe: a request credited is the very mistake they test for.
 MUST_BE_UNPLACED = {"crd.GVR() in a file naming no custom resource",
                     "crd.GVR() in a function naming no kind, beside one that does",
+                    "a package-level alias after a function",
+                    "a package-level alias in a var group",
+                    "an interface of the extra's own with a Host method",
                     "a getter returning the Host",
                     "a method value of the Host",
                     "a type switch on the Host",
@@ -1155,6 +1319,19 @@ MUST_BE_UNPLACED = {"crd.GVR() in a file naming no custom resource",
 # its request, with nothing left unplaced: refusing them some other way would
 # pass without the alias having been followed.
 MUST_BE_FOLLOWED = {
+    "an alias before a block comment",
+    "a Host field after a backtick rune",
+    "a Host field called in another file",
+    "a Host field called where a local has its name",
+    "grouped Host parameters",
+    "a Host field in parentheses",
+    "a type assertion called at once",
+    "an alias beside a composite literal",
+    "an alias in an else if's init",
+    "an alias in a switch's init",
+    "an alias in a for's init",
+    "a pod forwarder parameter",
+    "a pointer to the Host",
     "an alias taken in an if's init",
     "an alias with a comment at the end of its line",
     "an alias in a nested function",
@@ -1171,6 +1348,19 @@ MUST_BE_FOLLOWED = {
     "an unknown Host method on an alias taken in a multiple assignment",
     "an unknown Host method on an alias under another name",
 }
+
+# What a followed probe must be credited with, where its method is not Reveal.
+MUST_FIND = {
+    "a pod forwarder parameter": ("", "pods/portforward", "create"),
+    "a type assertion called at once": ("", "pods/exec", "create"),
+}
+
+
+def probe_files(text):
+    """A probe's files: its text cut at #FILE lines, each a file of one package."""
+    return [(f"extras/probe/probe{i}.go", "package probe\n\n" + part)
+            for i, part in enumerate(text.split("\n#FILE\n"))]
+
 
 # Extra files the scan must read as asking for nothing: a name `h` that is not
 # the Host, and a Host only handed on. Neither is refused nor credited.
@@ -1214,7 +1404,7 @@ def self_test_extras(extras, needs):
 
     for label, text in EXTRA_PROBES:
         extra = Extra("probe", "probe")
-        scan_extra_files(extra, [("extras/probe/probe.go", "package probe\n\n" + text)])
+        scan_extra_files(extra, probe_files(text))
         unlisted, _, _ = compare_extras({"probe": extra}, needs)
         if not extra.unplaced and not unlisted:
             raise SystemExit(f"the extras' scan accepted {label}")
@@ -1223,6 +1413,8 @@ def self_test_extras(extras, needs):
         if label in MUST_BE_FOLLOWED and (extra.unplaced or not extra.found):
             raise SystemExit(f"the extras' scan did not follow {label} to its call: found {sorted(extra.found)}, "
                              f"unplaced {extra.unplaced}")
+        if label in MUST_FIND and MUST_FIND[label] not in extra.found:
+            raise SystemExit(f"the extras' scan read {label} as {sorted(extra.found)}, without {MUST_FIND[label]}")
     for label, text in EXTRA_CLEAN:
         extra = Extra("probe", "probe")
         scan_extra_files(extra, [("extras/probe/probe.go", "package probe\n\n" + text)])
