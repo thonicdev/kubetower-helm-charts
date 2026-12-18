@@ -58,8 +58,9 @@ does a HOST_METHODS that does not name the Host's methods exactly.
 
 The Host's calls are read by test/hostcalls, with Go's own parser and type
 checker, not by pattern: the extension package and every other package of
-the console's module are type-checked from the checkout, the standard library
-and the dependencies are empty placeholders, so nothing is downloaded. A use
+the console's module are type-checked from the checkout and the standard
+library from the toolchain's own source; the dependencies are empty
+placeholders, so nothing is downloaded. A use
 is the Host's when the method it selects is the very method declared in
 extension.Host, ExecStreamer or PodForwarder: through a field, a parameter,
 an alias, a getter, a wrapper returning the Host, a type assertion or switch,
@@ -67,9 +68,9 @@ a map or a slice, an embedded field, a type alias, a package-level variable,
 a closure, in any file of the package. A method value is credited where it is
 taken. A method a package declares itself, on an interface, under one of the
 Host's method names fails the run: a Host may stand behind it under another
-type. Out of reach, and so able to pass: a Host kept in a value whose type is
-the standard library's or a dependency's (a sync.Map, an atomic.Value) and
-called from there without a type assertion, and reflection. A Go toolchain is
+type. Out of reach, and so able to pass: a Host, or a struct holding one, that
+comes back through a dependency's API, whatever is asserted on it afterwards,
+and reflection. A Go toolchain is
 needed to build the helper; without one the run fails rather than compares
 nothing.
 
@@ -1194,6 +1195,36 @@ EXTRA_PROBES = [
     ("an interface of the extra's own with a Host method",
      'type secrets interface {\n\tConfiguredSecret(r *http.Request) ([]byte, error)\n}\n'
      'type x struct{ s secrets }\nfunc (e *x) f() { e.s.ConfiguredSecret(r) }\n'),
+    ("a struct holding the Host, read back from a request's context",
+     'type zzAsk struct{ host extension.Host }\n'
+     'type zzKey struct{}\n'
+     'func f(r *http.Request) { z := r.Context().Value(zzKey{}).(*zzAsk); z.host.Reveal(r, c, "ns", "s", "k") }\n'),
+    ("a struct holding the Host, loaded from a sync.Map",
+     'import "sync"\n\n'
+     'type zzAsk struct{ host extension.Host }\n'
+     'var all sync.Map\n'
+     'func f(r *http.Request) { v, _ := all.Load("a"); z := v.(*zzAsk); z.host.Reveal(r, c, "ns", "s", "k") }\n'),
+    ("a struct holding the Host, ranged over through slices.Clone",
+     'import "slices"\n\n'
+     'type zzAsk struct{ host extension.Host }\n'
+     'func f(r *http.Request, all []zzAsk) { for _, z := range slices.Clone(all) { z.host.Reveal(r, c, "ns", "s", "k") } }\n'),
+    ("a struct holding the Host, ranged over through maps.Values and slices.Collect",
+     'import (\n\t"maps"\n\t"slices"\n)\n\n'
+     'type zzAsk struct{ host extension.Host }\n'
+     'func f(r *http.Request, all map[string]zzAsk) { for _, z := range slices.Collect(maps.Values(all)) { z.host.Reveal(r, c, "ns", "s", "k") } }\n'),
+    ("a struct holding the Host, kept in an atomic.Pointer",
+     'import "sync/atomic"\n\n'
+     'type zzAsk struct{ host extension.Host }\n'
+     'var cur atomic.Pointer[zzAsk]\n'
+     'func f(r *http.Request) { z := cur.Load(); z.host.Reveal(r, c, "ns", "s", "k") }\n'),
+    ("a struct holding the Host, made once by sync.OnceValue",
+     'import "sync"\n\n'
+     'type zzAsk struct{ host extension.Host }\n'
+     'var made = sync.OnceValue(func() *zzAsk { return &zzAsk{} })\n'
+     'func f(r *http.Request) { z := made(); z.host.Reveal(r, c, "ns", "s", "k") }\n'),
+    ("the Host read back from a request's context",
+     'type zzKey struct{}\n'
+     'func f(r *http.Request) { r.Context().Value(zzKey{}).(extension.Host).Reveal(r, c, "ns", "s", "k") }\n'),
     ("a typed write", 'func f(c kubernetes.Interface) { c.CoreV1().Secrets(ns).Delete(ctx, n, opts) }\n'),
 ]
 
@@ -1210,6 +1241,13 @@ MUST_BE_UNPLACED = {"crd.GVR() in a file naming no custom resource",
 # its request, with nothing left unplaced: refusing them some other way would
 # pass without the alias having been followed.
 MUST_BE_FOLLOWED = {
+    "a struct holding the Host, read back from a request's context",
+    "a struct holding the Host, loaded from a sync.Map",
+    "a struct holding the Host, ranged over through slices.Clone",
+    "a struct holding the Host, ranged over through maps.Values and slices.Collect",
+    "a struct holding the Host, kept in an atomic.Pointer",
+    "a struct holding the Host, made once by sync.OnceValue",
+    "the Host read back from a request's context",
     "an alias before a block comment",
     "a Host field after a backtick rune",
     "a Host field called in another file",

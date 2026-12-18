@@ -7,10 +7,13 @@
 //	go run ./test/hostcalls -core <kubetower checkout> -methods
 //
 // The checkout's own packages - `extension`, and any other the extras import
-// - are type-checked from its source; every other import, the standard
-// library and the dependencies, is an empty placeholder, so nothing has to be
-// downloaded and an expression whose type comes from there is untyped. Type
-// errors are therefore expected and ignored. A method is the Host's when the
+// - are type-checked from its source, and the standard library from the
+// toolchain's own source (cgo off), so a Host carried through a context
+// value, a sync.Map, slices.Clone or an atomic.Pointer keeps its type. The
+// dependencies are empty placeholders, so nothing has to be downloaded and an
+// expression whose type comes from one is untyped. Type errors are therefore
+// expected and ignored - except a standard-library package that cannot be
+// type-checked, which fails the run (exit 2). A method is the Host's when the
 // selection resolves to the very method object declared in one of those three
 // interfaces: through a field, a parameter, an alias, a getter, a closure, a
 // map or a slice, an embedded field, wrap(h) or a generic - whatever the type
@@ -26,10 +29,10 @@
 // declares itself, which a Host may stand behind under another type: a
 // refusal, since the scan cannot tell whose call it is.
 //
-// Out of reach: a Host kept in a value whose type is the standard library's
-// or a dependency's (a sync.Map, an atomic.Value, a dependency's container)
-// and called from there without a type assertion, and reflection. Neither
-// occurs in the extras today.
+// Out of reach: a Host, or a struct holding one, that comes back through a
+// dependency's API (a value whose type is a dependency's, whatever is asserted
+// on it afterwards, is untyped), and reflection. Neither occurs in the extras
+// today.
 package main
 
 import (
@@ -37,6 +40,7 @@ import (
 	"flag"
 	"fmt"
 	"go/ast"
+	"go/build"
 	"go/importer"
 	"go/parser"
 	"go/token"
@@ -64,11 +68,20 @@ type use struct {
 const modulePath = "github.com/thonicdev/kubetower"
 
 // sources answers an import of the checkout's own module with the package
-// type-checked from its source, and any other with an empty placeholder.
+// type-checked from its source, one of the standard library with the
+// toolchain's, and any other with an empty placeholder.
 type sources struct {
 	fset *token.FileSet
 	core string
 	made map[string]*types.Package
+	std  types.Importer
+}
+
+// standard reports whether an import path is the standard library's: its
+// first element has no dot, as `go` itself tells them apart.
+func standard(importPath string) bool {
+	first, _, _ := strings.Cut(importPath, "/")
+	return !strings.Contains(first, ".")
 }
 
 func (p *sources) Import(importPath string) (*types.Package, error) {
@@ -79,6 +92,23 @@ func (p *sources) Import(importPath string) (*types.Package, error) {
 		return importer.Default().Import("unsafe")
 	}
 	var pkg *types.Package
+	if standard(importPath) {
+		if p.std == nil {
+			// cgo off: the source importer would otherwise run cgo on net
+			// and os/user, which needs a C toolchain.
+			build.Default.CgoEnabled = false
+			p.std = importer.ForCompiler(p.fset, "source", nil)
+		}
+		std, err := p.std.Import(importPath)
+		if err != nil {
+			// Never left to the type checker, which ignores errors: an
+			// untyped standard library hides every call made through it.
+			fmt.Fprintf(os.Stderr, "hostcalls: cannot type-check %s from the toolchain's source: %v\n", importPath, err)
+			os.Exit(2)
+		}
+		p.made[importPath] = std
+		return std, nil
+	}
 	if rest, ok := strings.CutPrefix(importPath, modulePath+"/"); ok {
 		files, err := parseDir(p.fset, filepath.Join(p.core, filepath.FromSlash(rest)))
 		if err != nil {
