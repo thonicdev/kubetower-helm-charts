@@ -711,11 +711,12 @@ class Extra:
 def shadowed(n, body, hosts=()):
     """Whether, in one function's body, the name n is not the Host: it is
     not declared an extension.Host there, nor taken from a field that is one
-    (`host := e.host`), and is declared as something else - a receiver, a
-    parameter, a loop variable, a short or var declaration."""
+    (an alias, in any shape `aliases` reads), and is declared as something
+    else - a receiver, a parameter, a loop variable, a short or var
+    declaration."""
     if re.search(r'\b' + n + r'\s+extension\.Host\b', body):
         return False
-    if hosts and re.search(r'\b' + n + r'\s*:=\s*\w+\.(?:' + "|".join(sorted(hosts)) + r')\b(?!\s*[.(\[])', body):
+    if hosts and n in aliases(body, hosts):
         return False
     return bool(re.search(
         r'\bfor\s+(?:\w+\s*,\s*)?' + n + r'\s*:=\s*range\b'
@@ -723,6 +724,37 @@ def shadowed(n, body, hosts=()):
         r'|,\s*' + n + r'\s*:='
         r'|\bvar\s+' + n + r'\b'
         r'|[(,]\s*' + n + r'\s+[*\[\]\w.]+\s*[,)]', body))
+
+
+def split_top(text):
+    """text split on its commas outside brackets."""
+    parts, depth, cur = [], 0, ""
+    for ch in text:
+        depth += ch in "([{"
+        depth -= ch in ")]}"
+        if ch == "," and depth == 0:
+            parts.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    return parts + [cur.strip()]
+
+
+ASSIGN = re.compile(r'(?m)(?:\bvar\s+)?\b(\w+(?:\s*,\s*\w+)*)(?:\s+[*\[\]\w.]+)?\s*:?=\s*([^\n;]+)')
+
+
+def aliases(body, hosts):
+    """The names a function's body binds to a Host field, in any of the
+    shapes Go allows: `host := e.host`, `var host = e.host`, `host, ok :=
+    e.host, true`, and under any name (`c := e.host`)."""
+    field = re.compile(r'\w+\.(?:' + "|".join(sorted(hosts)) + r')$')
+    out = set()
+    for m in ASSIGN.finditer(body):
+        names = [x.strip() for x in m.group(1).split(",")]
+        values = split_top(m.group(2))
+        if len(names) == len(values):
+            out |= {n for n, v in zip(names, values) if field.match(v) and n != "_"}
+    return out
 
 
 def scan_extra_files(extra, files):
@@ -748,12 +780,12 @@ def scan_extra_files(extra, files):
         code = re.sub(r'"(?:[^"\\\n]|\\.)*"|`[^`]*`', lambda m: re.sub(r'[^\n]', ' ', m.group(0)), text)
         funcs = [f.start() for f in re.finditer(r'(?m)^func\b', code)] + [len(code)]
         hosts = set(HOST_PARAM.findall(text)) - {"extension"}
-        if hosts:
-            call = re.compile(r'\b(' + "|".join(sorted(hosts)) + r')\.(\w+)\(')
-            for m in call.finditer(code):
-                start = max([f for f in funcs if f <= m.start()], default=0)
-                end = min(f for f in funcs if f > m.start())
-                if shadowed(m.group(1), code[start:end], hosts):
+        for start, end in zip([0] + funcs[:-1], funcs) if hosts else ():
+            body = code[start:end]
+            names = hosts | aliases(body, hosts)
+            call = re.compile(r'\b(' + "|".join(sorted(names)) + r')\.(\w+)\(')
+            for m in call.finditer(code, start, end):
+                if shadowed(m.group(1), body, hosts):
                     continue
                 if m.group(2) not in HOST_METHODS:
                     extra.unplaced.append((at(m.start()), "a Host method this scan does not know: " + m.group(0)))
@@ -970,6 +1002,15 @@ EXTRA_PROBES = [
     ("an unknown Host method on an alias of a Host field",
      'type x struct{ host extension.Host }\n'
      'func (e *x) f() { host := e.host; host.Exec(r, c, "ns", "pod") }\n'),
+    ("an unknown Host method on a var alias of a Host field",
+     'type x struct{ host extension.Host }\n'
+     'func (e *x) f() { var host = e.host; host.Exec(r, c, "ns", "pod") }\n'),
+    ("an unknown Host method on an alias taken in a multiple assignment",
+     'type x struct{ host extension.Host }\n'
+     'func (e *x) f() { host, ok := e.host, true; _ = ok; host.Exec(r, c, "ns", "pod") }\n'),
+    ("an unknown Host method on an alias under another name",
+     'type x struct{ host extension.Host }\n'
+     'func (e *x) f() { c := e.host; c.Exec(r, c, "ns", "pod") }\n'),
     ("a typed write", 'func f(c kubernetes.Interface) { c.CoreV1().Secrets(ns).Delete(ctx, n, opts) }\n'),
 ]
 
