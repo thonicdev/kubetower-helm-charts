@@ -760,7 +760,7 @@ valkey:
     # The official image, BSD-3-Clause. Pinned by tag and by digest; the tag is
     # for a reader, the digest is what is pulled.
     repository: valkey/valkey
-    tag: "9.1.2-alpine3.24@sha256:48332870af354a799964c0012ae1194a0bf2bf894eb508f945810596dc2d8d11"
+    tag: "9.2.1-alpine3.24@sha256:89a978dab433c98ba6dfcd06cb94a8adb57ccc465306d35e4e03bd3ce5083b66"
     pullPolicy: IfNotPresent
 
   # The password. **Empty means the chart draws one on the first install and
