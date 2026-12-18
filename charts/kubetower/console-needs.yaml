@@ -70,7 +70,7 @@
 
 derivedFrom:
   repository: https://github.com/thonicdev/kubetower
-  commit: 0b43f3c7a3a13071b9608873d14e54f5b1124cd1
+  commit: 58a0df790391a7cc50424b182c3c10b0a480ab07
 
 needs:
   # Asked before every write, exec and forward, about the person signed in. A
@@ -101,6 +101,9 @@ needs:
   - {switch: rbac.read, group: apps, resource: deployments, verbs: [get, list], extras: [kubeadjust], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: apps, resource: statefulsets, verbs: [get, list], extras: [kubeadjust, storage], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: apps, resource: daemonsets, verbs: [get, list], extras: [kubeadjust, netinspect], source: "internal/resources/fetch.go; internal/detail/detail.go"}
+  # The applications page's revisions of a StatefulSet or a DaemonSet, which it
+  # reads beside the workloads above; no list page of their own.
+  - {switch: rbac.read, group: apps, resource: controllerrevisions, verbs: [list], source: "internal/apps/read.go"}
   # Also the rollout history (internal/changes/changes.go).
   - {switch: rbac.read, group: apps, resource: replicasets, verbs: [get, list], extras: [argocd, events, kubeadjust, security], source: "internal/resources/fetch.go; internal/detail/detail.go; internal/changes/changes.go"}
   - {switch: rbac.read, group: batch, resource: jobs, verbs: [get, list], extras: [argocd, kubeadjust, kubecron, security], source: "internal/resources/fetch.go; internal/detail/detail.go"}
@@ -156,6 +159,19 @@ needs:
   # credential in its spec. Off by default for that reason. test/rbac-check.py
   # permits exactly this wildcard and no other.
   - {switch: rbac.customResources, group: "*", resource: "*", verbs: [get, list], extras: [argocd, security], source: "internal/customresources/customresources.go"}
+
+  # The applications page (console 0.8.0): the routes, certificates and
+  # databases an application is made of, and the Argo CD or Flux object that
+  # manages it, which a stop or a start would be undone by. Six kinds, list
+  # only, each through the person's access review; a kind the cluster does not
+  # serve reads as none. Off by default, like the page, which is off on every
+  # cluster until turned on in its settings.
+  - {switch: rbac.applications, group: gateway.networking.k8s.io, resource: httproutes, verbs: [list], source: "internal/apps/read.go"}
+  - {switch: rbac.applications, group: cert-manager.io, resource: certificates, verbs: [list], source: "internal/apps/read.go"}
+  - {switch: rbac.applications, group: postgresql.cnpg.io, resource: clusters, verbs: [list], source: "internal/apps/read.go"}
+  - {switch: rbac.applications, group: argoproj.io, resource: applications, verbs: [list], source: "internal/apps/gitops.go"}
+  - {switch: rbac.applications, group: kustomize.toolkit.fluxcd.io, resource: kustomizations, verbs: [list], source: "internal/apps/gitops.go"}
+  - {switch: rbac.applications, group: helm.toolkit.fluxcd.io, resource: helmreleases, verbs: [list], source: "internal/apps/gitops.go"}
 
   # Writes. The drawer's manifest editor (a merge patch, internal/edit), the
   # create and Delete controls, and the actions in internal/actions: restart and

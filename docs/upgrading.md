@@ -5,14 +5,32 @@ pass your values file again with `-f`. Plain `--reuse-values` keeps only the
 values the previous release stored, so any key a newer chart adds is missing,
 and the render comes out wrong or fails.
 
-## To 0.9.0: console 0.6.0, and the Runtime Inspector's tool container
+## To 0.9.0: console 0.8.0, the applications page, and the Runtime Inspector's tool container
 
-Chart 0.9.0 installs console 0.6.0. With `extras` naming `runtime`, its role
-grants that extra `patch` on `pods/ephemeralcontainers` while `rbac.debug` is
-on, so the Runtime Inspector can add its tool container (the kubetower-tools
-image) beside a container with no shell or no JDK. `rbac.debug` stays off by
-default and is granted only with `rbac.exec`: a release with `rbac.debug: false`
-gets no new grant. No value is added or renamed: a plain upgrade works.
+Chart 0.9.0 installs console 0.8.0 and adds `rbac.applications`, off by
+default: `list` on the six custom kinds the applications page reads (Gateway
+API HTTPRoutes, cert-manager Certificates, CloudNativePG Clusters, Argo CD
+Applications, Flux Kustomizations and HelmReleases). `rbac.read` now grants
+`list` on `controllerrevisions`, which the page reads beside StatefulSets and
+DaemonSets.
+
+With `extras` naming `runtime`, the role grants that extra `patch` on
+`pods/ephemeralcontainers` while `rbac.debug` is on, so the Runtime Inspector
+can add its tool container (the kubetower-tools image) beside a container with
+no shell or no JDK. `rbac.debug` stays off by default and is granted only with
+`rbac.exec`: a release with `rbac.debug: false` gets no new grant.
+
+**A plain `--reuse-values` upgrade fails**: the stored values have no
+`rbac.applications`, and the render stops with `console-needs.yaml names the
+switch "rbac.applications", which is not a value under rbac`. Nothing is
+applied. Upgrade with `--reset-then-reuse-values`, or with your values file
+(`-f`):
+
+```bash
+helm upgrade kubetower <chart> --version 0.9.0 --reset-then-reuse-values
+```
+
+To read the applications page's kinds, add `--set rbac.applications=true`.
 
 ## To 0.8.0: console 0.5.0, and three extras named on their reads
 

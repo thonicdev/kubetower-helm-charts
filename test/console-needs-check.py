@@ -58,7 +58,18 @@ import yaml
 # the defaults.
 OFF_BY_DEFAULT = {
     "rbac.write", "rbac.exec", "rbac.debug", "rbac.nodeProxy", "rbac.prometheusProxy",
-    "rbac.customResources", "rbac.deleteAll",
+    "rbac.customResources", "rbac.deleteAll", "rbac.applications",
+}
+
+# What rbac.applications grants beyond the defaults, and nothing else: the
+# applications page's six custom kinds, list only.
+APPLICATIONS = {
+    ("gateway.networking.k8s.io", "httproutes", "list", ()),
+    ("cert-manager.io", "certificates", "list", ()),
+    ("postgresql.cnpg.io", "clusters", "list", ()),
+    ("argoproj.io", "applications", "list", ()),
+    ("kustomize.toolkit.fluxcd.io", "kustomizations", "list", ()),
+    ("helm.toolkit.fluxcd.io", "helmreleases", "list", ()),
 }
 
 # What naming every extra must grant beyond the rbac switches: the reads the
@@ -115,7 +126,6 @@ EXTRA_GRANTS = {
     ('policies.kyverno.io', 'validatingpolicies', "list", ()),
     ('wgpolicyk8s.io', 'clusterpolicyreports', "list", ()),
     ('wgpolicyk8s.io', 'policyreports', "list", ()),
-    ("apps", "controllerrevisions", "list", ()),
     ("snapshot.storage.k8s.io", "volumesnapshotclasses", "list", ()),
     ("snapshot.storage.k8s.io", "volumesnapshotcontents", "list", ()),
     ("snapshot.storage.k8s.io", "volumesnapshots", "list", ()),
@@ -316,6 +326,18 @@ def check(chart, needs):
     ok = ok and not bad
     print(f"{'FAIL' if bad else 'ok  '}  rbac.deleteAll - off, {len(stray)} wildcard delete rule(s); "
           f"on, {len(added)} rule(s) more: {added}")
+
+    # rbac.applications, on its own terms: off by default, and on it adds the
+    # six lists to the defaults' role and nothing else.
+    apps_on = granted(render(chart, {**defaults, "applications": True}))
+    apps_off = granted(plain)
+    bad = bool(defaults.get("applications") or apps_on - apps_off != APPLICATIONS or apps_off - apps_on)
+    ok = ok and not bad
+    print(f"{'FAIL' if bad else 'ok  '}  rbac.applications - off by default, on adds "
+          f"{len(apps_on - apps_off)} grant(s), {len(APPLICATIONS & (apps_on - apps_off))} of the page's "
+          f"{len(APPLICATIONS)} lists")
+    for grant in sorted((apps_on - apps_off) ^ APPLICATIONS):
+        print(f"        {'granted, not one of the six' if grant in apps_on else 'not granted'}: {name(grant)}")
 
     off = [n for n in needs if n["switch"] in OFF_BY_DEFAULT]
     on_by_default = sorted(s for s in OFF_BY_DEFAULT if defaults.get(s.removeprefix("rbac.")))
