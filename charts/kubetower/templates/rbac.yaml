@@ -39,14 +39,15 @@ anybody gets; with the shared password, its holder gets all of it.
 {{- $granted := dict }}
 {{- range $needs }}
 {{- if eq (include "kubetower.rbacSwitch" (dict "switch" .switch "rbac" $.Values.rbac "extras" $.Values.extras)) "true" }}
+{{- /* Verbs are keyed sorted: the same verbs written in another order are one rule. */}}
 {{- $names := list }}
 {{- with .resourceNamesFrom }}
 {{- $names = index $.Values.rbac . | default list }}
 {{- end }}
-{{- $grant := printf "%s|%s|%s|%s" .group .resource (join "," .verbs) (join "," $names) }}
+{{- $grant := printf "%s|%s|%s|%s" .group .resource (join "," (sortAlpha .verbs)) (join "," $names) }}
 {{- if not (hasKey $granted $grant) }}
 {{- $_ := set $granted $grant true }}
-{{- $key := printf "%s|%s|%s|%s" .switch .group (join "," .verbs) (join "," $names) }}
+{{- $key := printf "%s|%s|%s|%s" .switch .group (join "," (sortAlpha .verbs)) (join "," $names) }}
 {{- if not (hasKey $rules $key) }}
 {{- $order = append $order $key }}
 {{- $_ := set $rules $key (dict "group" .group "verbs" .verbs "names" $names "resources" list) }}
