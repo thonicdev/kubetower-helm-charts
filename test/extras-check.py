@@ -2,7 +2,7 @@
 
     python test/extras-check.py
 
-`extras` names the extra pages the console may turn on. The chart renders it into
+`extras` names the extra pages the console turns on. The chart renders it into
 a ConfigMap, and the Deployment reads KT_EXTRAS from that ConfigMap by
 reference (`valueFrom.configMapKeyRef`), so the console needs no reader of its
 own. Checked on the real render, each case against the property it rests on:
@@ -27,12 +27,12 @@ own. Checked on the real render, each case against the property it rests on:
 6. **NOTES names a page `extraSettings` sets and `extras` does not**, since
    that page cannot be turned on; and says nothing when `extras` names it, or
    when extraEnv sets KT_EXTRAS and so decides the pages itself.
-7. **NOTES warns about several replicas when, and only when, `extras` names a
-   page.** Turning an extra on per cluster needs one console and its state
-   volume; with more the console withholds the write. NOTES is read as
-   `helm install --dry-run=client` prints it, with `extras` set or empty and
-   one replica or two, so a warning printed always and one printed never both
-   fail.
+7. **NOTES never warns that the extra pages cannot be turned on per
+   cluster.** Several replicas need the server profile, where the `extras`
+   list is the whole answer and no extra is turned on per cluster, so that
+   warning would send an installer after a switch that does nothing. NOTES is
+   read as `helm install --dry-run=client` prints it, with `extras` set or
+   empty and one replica or two.
 
 That the checksum hashes the ConfigMap rendered beside it, and that changing
 the list changes the Deployment, is test/checksum-check.py's.
@@ -65,8 +65,10 @@ def shape(*args, variable="KT_EXTRAS"):
     return maps, env, annotations.get("checksum/extras")
 
 
-# NOTES' heading for the warning, and the values several replicas need to render
-# at all (no persistence, a password hash rather than a drawn password).
+# The heading of a warning NOTES no longer prints: several replicas need the
+# server profile, under which the extra pages are the `extras` list alone and
+# nothing is turned on per cluster. And the values several replicas need to
+# render at all (no persistence, a password hash rather than a drawn password).
 WARNING = "THE EXTRA PAGES CANNOT BE TURNED ON PER CLUSTER"
 SEVERAL = ["--set", "replicaCount=2", "--set", "persistence.enabled=false",
            "--set-string=auth.passwordHash=$2a$12$abcdefghijklmnopqrstuuPd4n0ZQ8ipT1ubx0rZBf0W4NGXnGFHK"]
@@ -158,13 +160,13 @@ def check():
     failures = []
 
     for args, want in [
-        (["--set", "extras={alfa}", *SEVERAL], True),
+        (["--set", "extras={alfa}", *SEVERAL], False),
         ([*SEVERAL], False),
         (["--set", "extras={alfa}"], False),
         ([], False),
     ]:
         if (WARNING in notes(*args)) != want:
-            failures.append(f"{args}: NOTES {'lacks' if want else 'prints'} the several-replicas warning")
+            failures.append(f"{args}: NOTES {'lacks' if want else 'prints'} the retired several-replicas warning")
 
     maps, env, checksum = shape()
     if maps or env or checksum:
@@ -214,5 +216,5 @@ if __name__ == "__main__":
         print("ok    extras and extraSettings render one ConfigMap, KT_EXTRAS and KT_EXTRA_SETTINGS "
               "reference it and its checksum is on the pod; extraEnv wins; what is not a list of keys, "
               "or page -> setting -> boolean, is refused; NOTES names a setting's page extras leaves out, "
-              "and warns about several replicas only when extras names a page")
+              "and never warns that the extra pages cannot be turned on per cluster")
     sys.exit(1 if failures else 0)

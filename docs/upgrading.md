@@ -5,9 +5,16 @@ pass your values file again with `-f`. Plain `--reuse-values` keeps only the
 values the previous release stored, so any key a newer chart adds is missing,
 and the render comes out wrong or fails.
 
-## To 0.9.0: console 0.8.0, the applications page, and the Runtime Inspector's tool container
+## To 0.9.0: console 0.9.0, the applications page, and the Runtime Inspector's tool container
 
-Chart 0.9.0 installs console 0.8.0 and adds `rbac.applications`, off by
+Since console 0.6.0, new to whoever upgrades from chart 0.8.0 (console 0.5.0),
+every extra page `extras` names is on, on every cluster, and under the server
+profile Settings > Extra draws its switch read-only. There, who may use a page
+that is on is the verb `use` on `extras.kubetower.dev/<key>`; with password sign-in the
+person asked about is the chart's ServiceAccount, so bind the role to it
+([Extra pages](extras.md)).
+
+Chart 0.9.0 installs console 0.9.0 and adds `rbac.applications`, off by
 default: `list` on the six custom kinds the applications page reads (Gateway
 API HTTPRoutes, cert-manager Certificates, CloudNativePG Clusters, Argo CD
 Applications, Flux Kustomizations and HelmReleases). `rbac.read` now grants

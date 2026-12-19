@@ -2,8 +2,8 @@
 
 ## Extra pages: `extras`
 
-The console's extra pages - pages that are not a resource kind - can be
-turned on only once the deployment names them, by key:
+The console's extra pages - pages that are not a resource kind - are turned
+on by naming them, by key:
 
 ```yaml
 extras: [first-page, second-page]
@@ -18,21 +18,24 @@ start, so the pod template carries a checksum of the ConfigMap and changing
 the list restarts the pod. Empty, the default, neither the ConfigMap nor the
 variable is rendered.
 
-**`extras` names the extra pages that may be turned on; it turns none on.**
-Each one named starts off on every cluster the console shows, until somebody
-allowed to use it turns it on for that cluster in the console's Settings >
-Extra - and whoever may turn it on may also change its own settings there. An
-extra page the build carries and `extras` does not name is listed there too,
-with its button disabled and the reason: it is not enabled in this
-installation's chart values. A key the console's build does not carry is
-logged at start and ignored. The value is a list of lower-case keys; a string,
+**`extras` turns on the extra pages it names, on every cluster the console
+shows.** Under the server profile (`serverProfile: true`, the default) the
+list is the whole answer: the console's Settings > Extra draws each switch
+read-only, a page `extras` names as turned on by this installation's chart
+values, and a page the build carries and `extras` does not name as off, with
+its button disabled and the reason. With `serverProfile: false` a named page is
+on just the same, and a page `extras` does not name may still be turned on
+there, though the role grants it nothing (below). A key the console's build
+does not carry is logged at start and ignored. The value is a list of lower-case keys; a string,
 or a key holding a comma or an `=`, is refused before anything renders.
 
-Who may turn an extra page on, and change its settings, is the cluster's RBAC,
-not the chart: the verb `use` on the resource named by the extra's key in the
-API group `extras.kubetower.dev`. The console asks the cluster with a
-SubjectAccessReview for the person signed in. An administrator grants it with
-an ordinary ClusterRole bound to a group, for example for `argocd`:
+Under the server profile, who may use an extra page that is on is the
+cluster's RBAC, not the chart: the verb `use` on the resource named by the
+extra's key in the API group `extras.kubetower.dev`. The console asks the
+cluster with a SubjectAccessReview for the person signed in, per cluster; to a
+person without it the page is unavailable. With `serverProfile: false` the
+console asks nothing, and a page that is on is there for whoever signs in. An administrator grants it with an ordinary
+ClusterRole bound to a group, for example for `argocd`:
 
 ```yaml
 apiVersion: rbac.authorization.k8s.io/v1
@@ -58,20 +61,36 @@ subjects:
     name: platform-team
 ```
 
+With password sign-in, the person the console asks about is the console's
+own ServiceAccount, in the release's namespace: `serviceAccount.name` when
+set, otherwise the chart's full name (`<release>-kubetower`, the release name
+alone when it already contains `kubetower`, or what `fullnameOverride` and
+`nameOverride` make of it), and with `serviceAccount.create: false` and no
+name, the namespace's `default`. The console's Deployment, which carries the
+chart's full name, says which: `kubectl -n <namespace> get deploy <full name>
+-o jsonpath='{.spec.template.spec.serviceAccountName}'`.
+Bind the role to it, or every extra page is unavailable to everybody:
+
+```yaml
+subjects:
+  - kind: ServiceAccount
+    name: kubetower
+    namespace: kubetower
+```
+
 The chart does not render these: like every RoleBinding that says who may do
 what, it is the cluster owner's to write. `extras.kubetower.dev` is not an API
 the cluster serves - no CustomResourceDefinition is needed, a rule may name a
 resource that does not exist.
 
-**Turning an extra page on per cluster needs one replica and its state
-volume.** The choice is kept in the console's state directory, which is the
-chart's PersistentVolumeClaim (`persistence`). With `persistence.enabled:
+**With `serverProfile: false`, turning an extra page on per cluster needs its
+state volume.** The choice is kept in the console's state directory, which is
+the chart's PersistentVolumeClaim (`persistence`). With `persistence.enabled:
 false` the chart tells the console its state does not survive a restart
-(`KT_STATE_PERSISTENT`), and with `replicaCount` above one each console's state
-is its own: in both cases the console withholds the write, Settings > Extra is
-a view with each switch disabled and the reason beside it, nobody can turn an
-extra page on or off there, and only the chart's values decide. NOTES warns
-when `extras` names a page and `replicaCount` is above one.
+(`KT_STATE_PERSISTENT`), and the console withholds the write: Settings > Extra
+is a view with each switch disabled and the reason beside it, and only the
+chart's values decide. Several replicas need the server profile, where the
+`extras` list is the whole answer.
 
 If `extraEnv` sets `KT_EXTRAS` as well, the `extraEnv` entry wins and the chart
 leaves `extras` out, as it does for `GOMEMLIMIT` and `auth.trustedProxies`;
@@ -131,10 +150,10 @@ rendered and every setting keeps its default.
 A setting named here is **pinned**: it has that value on every cluster the
 console shows, the Settings page draws it as set by the deployment, with no
 control, and the console refuses a per-cluster change to it. A setting left out
-keeps its default, and a person allowed to turn its page on in a cluster may
+keeps its default, and a person allowed to use its page in a cluster may
 change it there, where the console offers that choice. A setting of a page
-`extras` does not name has no effect, since that page cannot be turned on;
-NOTES says so.
+`extras` does not name has no effect under the server profile, where that page
+stays off; NOTES says so.
 
 The value is a map of page to setting to `true` or `false`; a string, a number
 or a key the console could not hold (upper case, a dot, longer than 40
