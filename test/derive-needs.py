@@ -176,6 +176,11 @@ DYNAMIC = {
     # kubetower.dev/applications: an audit entry, asking the cluster nothing.
     # The stop and the start are writes through internal/edit, read there.
     ("internal/web/appstop.go", "req.Verb"): "none",
+    # The review of a custom extra's list, of a kind the person chose: custom
+    # extras exist on the desktop only. In a pod (s.inCluster) the console
+    # registers no route and no menu entry for them, so the chart's role never
+    # serves this list.
+    ("internal/web/customextrastore.go", "list"): "none",
 }
 
 # A dynamic client call whose resource is only known at run time: the file and
@@ -196,6 +201,7 @@ DYNAMIC_CLIENT = {
     ("internal/web/apiprereq.go", "found.resource"): "the Application get of the Argo CD prerequisite, reviewed in the same file",
     # The applications page's custom kinds, read at the first version the
     # cluster serves (internal/apps/detail.go and gitops.go name them).
+    ("internal/web/customextrastore.go", "gvr"): "a custom extra's list, desktop only, reviewed in the same file",
     ("internal/apps/read.go", "resource"): [
         ("gateway.networking.k8s.io", "httproutes", "list"), ("cert-manager.io", "certificates", "list"),
         ("postgresql.cnpg.io", "clusters", "list")],

@@ -511,20 +511,20 @@ claude:
 # restarts the pod: the console reads KT_EXTRAS once, at start. Empty, neither
 # the ConfigMap nor the variable is rendered.
 #
-# A key named here may be turned on; none is turned on by being named. Each
-# starts off on every cluster, until somebody holding the verb `use` on
-# `extras.kubetower.dev/<key>` (a ClusterRole the cluster's owner writes; the
-# docs/extras.md shows one) turns it on for that cluster in Settings > Extra, where
-# they may also change its own settings. An extra the build carries and this
-# list does not name is listed there with its button disabled and the reason.
-# A key the console's build does not carry is logged at start and ignored; it
-# does not stop the console.
+# A key named here is turned on, on every cluster. Under the server profile
+# (the default) this list is the whole answer: Settings > Extra draws every
+# switch read-only, and an extra the build carries and this list does not name
+# is off, its button disabled with the reason. Who may use a page that is on is
+# the verb `use` on `extras.kubetower.dev/<key>`, a ClusterRole the cluster's
+# owner writes; docs/extras.md shows one, and with password sign-in its subject
+# is this chart's ServiceAccount. A key the console's build does not carry is
+# logged at start and ignored; it does not stop the console.
 #
-# **Turning one on per cluster needs replicaCount 1 and persistence**: the
-# choice is kept in the state directory, the PersistentVolumeClaim. Without it,
-# or with several replicas, the console withholds that write: Settings > Extra
-# is a view, its switches disabled with the reason, and only these values
-# decide. NOTES warns about several replicas.
+# **With serverProfile false, turning an unnamed one on per cluster needs
+# replicaCount 1 and persistence**: the choice is kept in the state directory,
+# the PersistentVolumeClaim. Without it, or with several replicas, the console
+# withholds that write: Settings > Extra is a view, its switches disabled with
+# the reason, and only these values decide. NOTES warns about several replicas.
 #
 # extraEnv setting KT_EXTRAS as well wins, and the chart then leaves this out
 # (NOTES says so), as it does for GOMEMLIMIT and auth.trustedProxies.
