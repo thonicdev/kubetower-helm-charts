@@ -2,7 +2,7 @@
 
     python test/extras-check.py
 
-`extras` names the extra pages the console may turn on. The chart renders it into
+`extras` names the extra pages the console turns on. The chart renders it into
 a ConfigMap, and the Deployment reads KT_EXTRAS from that ConfigMap by
 reference (`valueFrom.configMapKeyRef`), so the console needs no reader of its
 own. Checked on the real render, each case against the property it rests on:
@@ -27,12 +27,12 @@ own. Checked on the real render, each case against the property it rests on:
 6. **NOTES names a page `extraSettings` sets and `extras` does not**, since
    that page cannot be turned on; and says nothing when `extras` names it, or
    when extraEnv sets KT_EXTRAS and so decides the pages itself.
-7. **NOTES warns about several replicas when, and only when, `extras` names a
-   page.** Turning an extra on per cluster needs one console and its state
-   volume; with more the console withholds the write. NOTES is read as
-   `helm install --dry-run=client` prints it, with `extras` set or empty and
-   one replica or two, so a warning printed always and one printed never both
-   fail.
+7. **NOTES never warns that the extra pages cannot be turned on per
+   cluster.** Several replicas need the server profile, where the `extras`
+   list is the whole answer and no extra is turned on per cluster, so that
+   warning would send an installer after a switch that does nothing. NOTES is
+   read as `helm install --dry-run=client` prints it, with `extras` set or
+   empty and one replica or two.
 
 That the checksum hashes the ConfigMap rendered beside it, and that changing
 the list changes the Deployment, is test/checksum-check.py's.
@@ -216,5 +216,5 @@ if __name__ == "__main__":
         print("ok    extras and extraSettings render one ConfigMap, KT_EXTRAS and KT_EXTRA_SETTINGS "
               "reference it and its checksum is on the pod; extraEnv wins; what is not a list of keys, "
               "or page -> setting -> boolean, is refused; NOTES names a setting's page extras leaves out, "
-              "and warns about several replicas only when extras names a page")
+              "and never warns that the extra pages cannot be turned on per cluster")
     sys.exit(1 if failures else 0)

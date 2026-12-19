@@ -7,7 +7,7 @@ and the render comes out wrong or fails.
 
 ## To 0.9.0: console 0.9.0, the applications page, and the Runtime Inspector's tool container
 
-Since console 0.8.0, new to whoever upgrades from chart 0.8.0 (console 0.5.0),
+Since console 0.6.0, new to whoever upgrades from chart 0.8.0 (console 0.5.0),
 every extra page `extras` names is on, on every cluster, and under the server
 profile Settings > Extra draws its switch read-only. There, who may use a page
 that is on is the verb `use` on `extras.kubetower.dev/<key>`; with password sign-in the
