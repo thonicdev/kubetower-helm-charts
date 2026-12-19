@@ -26,6 +26,7 @@ Five switches are off and each one is a decision rather than a default:
 `rbac.customResources` is off too — the custom-resource browser needs a
 wildcard read, and a wildcard is worth typing out deliberately. So is
 `rbac.deleteAll`, the other wildcard: `delete` on every kind, and no other verb.
+`rbac.applications` is off too, like the applications page it serves.
 
 | Switch | What the console does with it |
 |---|---|
@@ -34,6 +35,7 @@ wildcard read, and a wildcard is worth typing out deliberately. So is
 | `rbac.debug` | A debug container: `patch` on `pods/ephemeralcontainers`, from an image the person picks, then a shell in it. Granted only with `rbac.exec` on too. A pod keeps its debug containers until it goes |
 | `rbac.prometheusProxy` | Prometheus through the API server's service proxy (`get` on `services/proxy`), which is a proxy to every Service in the cluster unless `rbac.prometheusProxyServices` names yours as `<name>:<port>` |
 | `rbac.nodeProxy` | Per-node usage from the kubelet where there is no metrics-server |
+| `rbac.applications` | The applications page: `list` on Gateway API `httproutes`, cert-manager `certificates`, CloudNativePG `clusters`, Argo CD `applications`, Flux `kustomizations` and `helmreleases`, each through the person's access review. Off, like the page, which is off on every cluster until turned on in its settings, by someone with `use` on `extras.kubetower.dev/applications`, on a console with one replica (`replicaCount: 1`) and a persistent volume (`persistence.enabled`); otherwise its switch stays locked. With `rbac.write` and without this switch, Stop and Start are refused for an application Argo CD or Flux manages. Its revisions of StatefulSets and DaemonSets (`list` on `controllerrevisions`) are `rbac.read`'s |
 | `rbac.deleteAll` | Delete on every kind the console shows - Roles and RoleBindings, quotas, custom resources and their definitions, Namespaces, PersistentVolumes, Nodes - where `rbac.write` deletes only the kinds it lists. One rule: `delete` on `*` in `*`. It needs neither `rbac.write` nor `rbac.customResources` |
 
 What three of them amount to, in plain terms: **`rbac.write` is cluster-admin on

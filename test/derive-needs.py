@@ -172,6 +172,10 @@ DYNAMIC = {
     # The reviews of the namespace's quota and limit-range lists; the lists
     # themselves are typed calls in the same file, read on their own.
     ("internal/detail/namespace.go", "list"): "none",
+    # The record of an application's stop or start, on the console's own
+    # kubetower.dev/applications: an audit entry, asking the cluster nothing.
+    # The stop and the start are writes through internal/edit, read there.
+    ("internal/web/appstop.go", "req.Verb"): "none",
 }
 
 # A dynamic client call whose resource is only known at run time: the file and
@@ -190,6 +194,14 @@ DYNAMIC_CLIENT = {
     ("internal/web/host.go", "q.GVR"): "the extension host, reviewed in the same file",
     ("internal/web/hostlisteach.go", "q.GVR"): "the extension host's walk of one kind, reviewed in internal/web/host.go",
     ("internal/web/apiprereq.go", "found.resource"): "the Application get of the Argo CD prerequisite, reviewed in the same file",
+    # The applications page's custom kinds, read at the first version the
+    # cluster serves (internal/apps/detail.go and gitops.go name them).
+    ("internal/apps/read.go", "resource"): [
+        ("gateway.networking.k8s.io", "httproutes", "list"), ("cert-manager.io", "certificates", "list"),
+        ("postgresql.cnpg.io", "clusters", "list")],
+    ("internal/apps/gitops.go", "gvr"): [
+        ("argoproj.io", "applications", "list"), ("kustomize.toolkit.fluxcd.io", "kustomizations", "list"),
+        ("helm.toolkit.fluxcd.io", "helmreleases", "list")],
 }
 
 # A typed client handed to a function instead of called where it is made: the
@@ -1027,11 +1039,11 @@ def name(t):
 # lacks, or by refusing a shape it cannot place.
 PROBES = [
     ("a typed watch", 'x := c.CoreV1().Pods(ns).Watch(ctx, opts)\n'),
-    ("a kind the console does not list", 'x := c.AppsV1().ControllerRevisions(ns).List(ctx, opts)\n'),
+    ("a kind the console does not list", 'x := c.CoreV1().PodTemplates(ns).List(ctx, opts)\n'),
     ("nested parentheses", 'x := c.CoreV1().Pods(raw.GetNamespace()).Watch(ctx, opts)\n'),
     ("a namespaced client held in a variable", 'pods := c.CoreV1().Pods(ns)\nw, err := pods.Watch(ctx, opts)\n'),
     ("a dynamic call on an inline resource",
-     'l, err := dyn.Resource(schema.GroupVersionResource{Group: "apps", Version: "v1", Resource: "controllerrevisions"}).Namespace(ns).List(ctx, opts)\n'),
+     'l, err := dyn.Resource(schema.GroupVersionResource{Group: "", Version: "v1", Resource: "podtemplates"}).Namespace(ns).List(ctx, opts)\n'),
     ("a raw path to one object's metrics",
      'raw, err := rest.Get().AbsPath("/apis/metrics.k8s.io/v1beta1/namespaces/"+ns+"/pods/"+name).DoRaw(ctx)\n'),
     ("a watch through list options", 'l, err := c.CoreV1().Pods(ns).List(ctx, metav1.ListOptions{Watch: true})\n'),

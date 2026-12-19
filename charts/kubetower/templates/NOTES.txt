@@ -171,6 +171,7 @@ it from extraSettings.
    Reading resources ......... {{ if .Values.rbac.read }}yes{{ else }}NO - rbac.read is false, the lists will be empty{{ end }}
    Secrets and Helm releases . {{ if and .Values.rbac.read .Values.rbac.readSecrets }}yes - every Secret, this release's own session key included{{ else }}NO - those two pages will report a denial{{ end }}
    Custom resources .......... {{ if .Values.rbac.customResources }}yes (wildcard read is granted){{ else }}NO - rbac.customResources is false{{ end }}
+   Applications page ......... {{ if and .Values.rbac.read .Values.rbac.applications }}yes - routes, certificates, databases, Argo CD and Flux objects{{ else if .Values.rbac.applications }}NO - rbac.read is false, the page has no workloads to read{{ else }}NO - rbac.applications is false: the page reports those kinds as failed{{ end }}
    CPU/memory columns ........ {{ if .Values.rbac.metrics }}where metrics-server is installed{{ else }}NO - rbac.metrics is false{{ end }}
    Editing and deleting ...... {{ if .Values.rbac.write }}YES - treat it as cluster-admin, for everyone who signs in{{ else }}no - rbac.write is false{{ end }}
    Cordon, drain, evict ...... {{ if .Values.rbac.write }}YES - under rbac.write{{ else }}no - rbac.write is false{{ end }}

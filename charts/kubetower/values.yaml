@@ -174,6 +174,17 @@ rbac:
   # deliberately.
   customResources: false
 
+  # The applications page: list on the six kinds an application is made of or
+  # managed by - Gateway API HTTPRoutes, cert-manager Certificates,
+  # CloudNativePG Clusters, Argo CD Applications, Flux Kustomizations and
+  # HelmReleases. Off, like the page, which is off on every cluster until
+  # turned on in its settings, by someone with `use` on
+  # extras.kubetower.dev/applications, on a console with one replica and a
+  # persistent volume; otherwise its switch stays locked. Without this switch
+  # the page reports those kinds as failed, and with rbac.write Stop and Start
+  # are refused for an application Argo CD or Flux manages.
+  applications: false
+
   # create, patch and delete on workloads and config - never update, which the
   # console does not send. Off. With this on, the console's edit and delete
   # buttons work, and so do its actions: restart, scale, suspend and resume,
