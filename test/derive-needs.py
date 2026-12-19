@@ -199,9 +199,9 @@ DYNAMIC_CLIENT = {
     ("internal/web/host.go", "q.GVR"): "the extension host, reviewed in the same file",
     ("internal/web/hostlisteach.go", "q.GVR"): "the extension host's walk of one kind, reviewed in internal/web/host.go",
     ("internal/web/apiprereq.go", "found.resource"): "the Application get of the Argo CD prerequisite, reviewed in the same file",
+    ("internal/web/customextrastore.go", "gvr"): "a custom extra's list, desktop only, reviewed in the same file",
     # The applications page's custom kinds, read at the first version the
     # cluster serves (internal/apps/detail.go and gitops.go name them).
-    ("internal/web/customextrastore.go", "gvr"): "a custom extra's list, desktop only, reviewed in the same file",
     ("internal/apps/read.go", "resource"): [
         ("gateway.networking.k8s.io", "httproutes", "list"), ("cert-manager.io", "certificates", "list"),
         ("postgresql.cnpg.io", "clusters", "list")],

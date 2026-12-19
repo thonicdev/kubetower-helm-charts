@@ -29,11 +29,12 @@ there, though the role grants it nothing (below). A key the console's build
 does not carry is logged at start and ignored. The value is a list of lower-case keys; a string,
 or a key holding a comma or an `=`, is refused before anything renders.
 
-Who may use an extra page that is on is the cluster's RBAC, not the chart:
-the verb `use` on the resource named by the extra's key in the API group
-`extras.kubetower.dev`. The console asks the cluster with a
-SubjectAccessReview for the person signed in, per cluster; to a person without
-it the page is unavailable. An administrator grants it with an ordinary
+Under the server profile, who may use an extra page that is on is the
+cluster's RBAC, not the chart: the verb `use` on the resource named by the
+extra's key in the API group `extras.kubetower.dev`. The console asks the
+cluster with a SubjectAccessReview for the person signed in, per cluster; to a
+person without it the page is unavailable. With `serverProfile: false` the
+console asks nothing, and a page that is on is there for whoever signs in. An administrator grants it with an ordinary
 ClusterRole bound to a group, for example for `argocd`:
 
 ```yaml
@@ -61,10 +62,14 @@ subjects:
 ```
 
 With password sign-in, the person the console asks about is the console's
-own ServiceAccount: `<release>-kubetower` in the release's namespace (the
-release name alone when it already contains `kubetower`), or
-`serviceAccount.name` when set. Bind the role to it, or every extra page is
-unavailable to everybody:
+own ServiceAccount, in the release's namespace: `serviceAccount.name` when
+set, otherwise the chart's full name (`<release>-kubetower`, the release name
+alone when it already contains `kubetower`, or what `fullnameOverride` and
+`nameOverride` make of it), and with `serviceAccount.create: false` and no
+name, the namespace's `default`. The console's Deployment, which carries the
+chart's full name, says which: `kubectl -n <namespace> get deploy <full name>
+-o jsonpath='{.spec.template.spec.serviceAccountName}'`.
+Bind the role to it, or every extra page is unavailable to everybody:
 
 ```yaml
 subjects:
@@ -78,15 +83,14 @@ what, it is the cluster owner's to write. `extras.kubetower.dev` is not an API
 the cluster serves - no CustomResourceDefinition is needed, a rule may name a
 resource that does not exist.
 
-**With `serverProfile: false`, turning an extra page on per cluster needs one
-replica and its state volume.** The choice is kept in the console's state directory, which is the
-chart's PersistentVolumeClaim (`persistence`). With `persistence.enabled:
+**With `serverProfile: false`, turning an extra page on per cluster needs its
+state volume.** The choice is kept in the console's state directory, which is
+the chart's PersistentVolumeClaim (`persistence`). With `persistence.enabled:
 false` the chart tells the console its state does not survive a restart
-(`KT_STATE_PERSISTENT`), and with `replicaCount` above one each console's state
-is its own: in both cases the console withholds the write, Settings > Extra is
-a view with each switch disabled and the reason beside it, nobody can turn an
-extra page on or off there, and only the chart's values decide. NOTES warns
-when `extras` names a page and `replicaCount` is above one.
+(`KT_STATE_PERSISTENT`), and the console withholds the write: Settings > Extra
+is a view with each switch disabled and the reason beside it, and only the
+chart's values decide. Several replicas need the server profile, where the
+`extras` list is the whole answer.
 
 If `extraEnv` sets `KT_EXTRAS` as well, the `extraEnv` entry wins and the chart
 leaves `extras` out, as it does for `GOMEMLIMIT` and `auth.trustedProxies`;

@@ -65,8 +65,10 @@ def shape(*args, variable="KT_EXTRAS"):
     return maps, env, annotations.get("checksum/extras")
 
 
-# NOTES' heading for the warning, and the values several replicas need to render
-# at all (no persistence, a password hash rather than a drawn password).
+# The heading of a warning NOTES no longer prints: several replicas need the
+# server profile, under which the extra pages are the `extras` list alone and
+# nothing is turned on per cluster. And the values several replicas need to
+# render at all (no persistence, a password hash rather than a drawn password).
 WARNING = "THE EXTRA PAGES CANNOT BE TURNED ON PER CLUSTER"
 SEVERAL = ["--set", "replicaCount=2", "--set", "persistence.enabled=false",
            "--set-string=auth.passwordHash=$2a$12$abcdefghijklmnopqrstuuPd4n0ZQ8ipT1ubx0rZBf0W4NGXnGFHK"]
@@ -158,13 +160,13 @@ def check():
     failures = []
 
     for args, want in [
-        (["--set", "extras={alfa}", *SEVERAL], True),
+        (["--set", "extras={alfa}", *SEVERAL], False),
         ([*SEVERAL], False),
         (["--set", "extras={alfa}"], False),
         ([], False),
     ]:
         if (WARNING in notes(*args)) != want:
-            failures.append(f"{args}: NOTES {'lacks' if want else 'prints'} the several-replicas warning")
+            failures.append(f"{args}: NOTES {'lacks' if want else 'prints'} the retired several-replicas warning")
 
     maps, env, checksum = shape()
     if maps or env or checksum:

@@ -62,10 +62,8 @@ image:
 # console's state directory is its own, so the console does not offer what only
 # one pod could hold - the preference writes (rail, columns, density), the
 # settings writes, the per-cluster extension switches and port-forwards are not
-# registered, and the archive is off. Every replica draws the defaults. So an
-# extra page named in `extras` cannot be turned on or off per cluster: its tab
-# in Settings > Extra is a view, and only the values decide. That toggle needs
-# one replica and its state volume (`persistence`).
+# registered, and the archive is off. Every replica draws the defaults. The
+# extra pages are the `extras` list alone, as under every server profile.
 #
 # **Refused at install** rather than half-working: several replicas with
 # `persistence.enabled` (one volume cannot be two consoles' state), with
@@ -499,7 +497,7 @@ claude:
   readOnly: true
   permissionMode: ""
 
-# The extra pages this console may turn on, by key - for example
+# The extra pages this console turns on, by key - for example
 # `extras: [first-page, second-page]`, or `--set extras='{first-page}'`. A list
 # of lower-case keys and nothing else; values.schema.json refuses the rest.
 # Which keys exist depends on the console's build: the console names the ones
@@ -521,10 +519,10 @@ claude:
 # logged at start and ignored; it does not stop the console.
 #
 # **With serverProfile false, turning an unnamed one on per cluster needs
-# replicaCount 1 and persistence**: the choice is kept in the state directory,
-# the PersistentVolumeClaim. Without it, or with several replicas, the console
-# withholds that write: Settings > Extra is a view, its switches disabled with
-# the reason, and only these values decide. NOTES warns about several replicas.
+# persistence**: the choice is kept in the state directory, the
+# PersistentVolumeClaim. Without it the console withholds that write: Settings >
+# Extra is a view, its switches disabled with the reason, and only these values
+# decide. (Several replicas need the server profile.)
 #
 # extraEnv setting KT_EXTRAS as well wins, and the chart then leaves this out
 # (NOTES says so), as it does for GOMEMLIMIT and auth.trustedProxies.

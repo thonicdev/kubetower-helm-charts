@@ -25,8 +25,9 @@ its node outright, which would trade one sign-in for a stuck node.
 
 **What several replicas do not offer**, because each console's state directory
 is its own: the rail, column and density preferences cannot be changed (every
-replica draws the defaults), the settings are read-only, the extra pages cannot
-be turned on or off per cluster (see [Extra pages](extras.md)),
+replica draws the defaults), the settings are read-only, the extra pages are the
+chart's `extras` list alone, as under every server profile (see
+[Extra pages](extras.md)),
 port-forwards are off, and there is no archive. The console does not register
 those routes at all.
 
