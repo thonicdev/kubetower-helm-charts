@@ -339,6 +339,14 @@ def check(chart, needs):
     for grant in sorted((apps_on - apps_off) ^ APPLICATIONS):
         print(f"        {'granted, not one of the six' if grant in apps_on else 'not granted'}: {name(grant)}")
 
+    # The same verbs written in another order are one rule: two lines with
+    # [get, list] and [list, get] on two resources render one rule naming
+    # both, and a third repeating one of them adds nothing.
+    rules = order_rules(chart, defaults)
+    bad = rules != [{"apiGroups": [ORDER_GROUP], "resources": ["alphas", "betas"], "verbs": ["get", "list"]}]
+    ok = ok and not bad
+    print(f"{'FAIL' if bad else 'ok  '}  verbs in another order - {len(rules)} rule(s): {rules}")
+
     off = [n for n in needs if n["switch"] in OFF_BY_DEFAULT]
     on_by_default = sorted(s for s in OFF_BY_DEFAULT if defaults.get(s.removeprefix("rbac.")))
     all_on = {**defaults, **{s.removeprefix("rbac."): True for s in OFF_BY_DEFAULT}}
@@ -373,6 +381,27 @@ def probe_grants(chart, defaults, extras=(("runtime",), ("jvm",), ())):
         with open(path, "w", encoding="utf-8") as f:
             yaml.safe_dump(doc, f)
         return tuple(grant in granted(render(copy, defaults, e)) for e in extras)
+
+
+ORDER_GROUP = "order.kubetower.dev"
+
+
+def order_rules(chart, defaults):
+    """The rules a copy of the chart renders for ORDER_GROUP when its list
+    carries three lines of one switch: alphas [get, list], betas [list, get],
+    and alphas again as [list, get]."""
+    lines = [("alphas", ["get", "list"]), ("betas", ["list", "get"]), ("alphas", ["list", "get"])]
+    with tempfile.TemporaryDirectory() as tmp:
+        copy = os.path.join(tmp, "kubetower")
+        shutil.copytree(chart, copy)
+        path = os.path.join(copy, "console-needs.yaml")
+        with open(path, encoding="utf-8") as f:
+            doc = yaml.safe_load(f)
+        doc["needs"] += [{"switch": "extras.runtime", "group": ORDER_GROUP, "resource": r, "verbs": v,
+                          "source": "test/console-needs-check.py"} for r, v in lines]
+        with open(path, "w", encoding="utf-8") as f:
+            yaml.safe_dump(doc, f)
+        return [r for r in render(copy, defaults, ("runtime",)) if ORDER_GROUP in (r.get("apiGroups") or [])]
 
 
 def self_test():

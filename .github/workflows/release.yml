@@ -55,7 +55,7 @@ jobs:
       # longer needs; it gets none.
       - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
         with:
-          version: v3.17.3
+          version: v3.22.2
           token: ""
       - run: pip install pyyaml
       - name: The tagged commit is on main
@@ -86,7 +86,7 @@ jobs:
       # can write packages, and the action does not need it.
       - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
         with:
-          version: v3.17.3
+          version: v3.22.2
           token: ""
 
       # The registry credential goes into the file HELM_REGISTRY_CONFIG names,

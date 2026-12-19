@@ -153,7 +153,9 @@ if out=$(helm show chart "$repo/$name" --version "$version" "${plain[@]}" 2>&1);
   echo "REFUSED: $repo/$name $version is already published, and a published version is never replaced. Bump the chart's version" >&2
   exit 1
 fi
-if ! printf '%s\n' "$out" | grep -qiE 'not found|manifest unknown|name unknown|MANIFEST_UNKNOWN|NAME_UNKNOWN'; then
+# ": not found" at the end of the line, the reference the registry does not
+# hold: Helm 3.22 also says "basic credential not found", which is no answer.
+if ! printf '%s\n' "$out" | grep -qiE ': not found$|manifest unknown|name unknown|MANIFEST_UNKNOWN|NAME_UNKNOWN'; then
   echo "could not tell whether $repo/$name $version is already published, so nothing was pushed:" >&2
   printf '%s\n' "$out" | sed 's/^/    /' >&2
   exit 1

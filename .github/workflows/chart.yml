@@ -540,6 +540,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
+      # Go for test/hostcalls: derive-needs reads the extras' Host calls with
+      # Go's own parser and type checker. It needs only the standard library,
+      # so there is nothing to download and no cache to keep.
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: test/hostcalls/go.mod
+          cache: false
       - run: pip install pyyaml
       # --self-test first: it refuses a deliberately bad role and fails the job
       # if it does not. A checker nobody has seen fail is a checker nobody knows
@@ -614,7 +621,7 @@ jobs:
           fetch-depth: 0
       - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
         with:
-          version: v3.17.3
+          version: v3.22.2
           token: ""
       # First the refusals, which must stop a release before anything is
       # pushed: a tag that is not the chart's version; while appVersion is the
