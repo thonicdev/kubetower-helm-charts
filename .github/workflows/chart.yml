@@ -24,6 +24,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
+        with:
+          version: v3.22.2
+          token: ""
 
       # The defaults are what most people install, so they are linted first and
       # on their own - a failure here is a failure for everybody. With an image
@@ -540,6 +543,9 @@ jobs:
         with:
           persist-credentials: false
       - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
+        with:
+          version: v3.22.2
+          token: ""
       # Go for test/hostcalls: derive-needs reads the extras' Host calls with
       # Go's own parser and type checker. It needs only the standard library,
       # so there is nothing to download and no cache to keep.
@@ -772,6 +778,46 @@ jobs:
           fi
           printf '%s\n' "$out" | grep -qF "is already published" || { echo "refused without saying why: $out"; exit 1; }
           echo "a second publish of $version is refused"
+      # The registry now and then answers a push with "not found" for the
+      # manifest it was just given. That answer, and only that one, is tried
+      # again, three pushes in all. The helm below stands for such a registry:
+      # it answers so FAILS times, then hands over to the real one; with
+      # KEPT=yes the chart arrives all the same.
+      - name: a push the registry lost is tried again, a bounded number of times
+        run: |
+          set -o pipefail
+          version=$(sed -n 's/^version:[[:space:]]*//p' charts/kubetower/Chart.yaml)
+          mkdir -p "$RUNNER_TEMP/lossy"
+          export HELM_REAL PUSHES=$RUNNER_TEMP/lossy/pushes PUSH_WAIT=0
+          HELM_REAL=$(command -v helm)
+          cat > "$RUNNER_TEMP/lossy/helm" <<'EOF'
+          #!/usr/bin/env bash
+          if [ "$1" = push ]; then
+            echo push >> "$PUSHES"
+            if [ "$(wc -l < "$PUSHES")" -le "$FAILS" ]; then
+              [ "${KEPT:-}" != yes ] || "$HELM_REAL" "$@" > /dev/null 2>&1
+              echo "Error: $ANSWER" >&2; exit 1
+            fi
+          fi
+          exec "$HELM_REAL" "$@"
+          EOF
+          chmod +x "$RUNNER_TEMP/lossy/helm"
+          lost='failed to perform "Tag" on destination: sha256:0000: not found'
+          push() { # <publishes|fails> <pushes expected> <repository>
+            : > "$PUSHES"; rc=0
+            out=$(PATH="$RUNNER_TEMP/lossy:$PATH" bash .github/scripts/publish-chart.sh "kubetower-$version" "oci://localhost:5000/$3" --plain-http --allow-placeholder 2>&1) || rc=$?
+            printf '%s\n' "$out" | sed 's/^/| /'
+            n=$(wc -l < "$PUSHES")
+            [ "$n" = "$2" ] || { echo "$n pushes, want $2"; exit 1; }
+            said=fails
+            if [ "$rc" = 0 ] && printf '%s\n' "$out" | grep -q '^published kubetower.*digest sha256:'; then said=publishes; fi
+            [ "$said" = "$1" ] || { echo "exit $rc: $said, want $1"; exit 1; }
+          }
+          FAILS=1 ANSWER=$lost push publishes 2 lost-once
+          FAILS=1 ANSWER=$lost KEPT=yes push publishes 1 lost-and-kept
+          FAILS=9 ANSWER=$lost push fails 3 lost-always
+          FAILS=1 ANSWER='unexpected status from PUT request: 403 Forbidden' push fails 1 refused
+          echo "lost once: published at the second push; kept all the same: published; lost each time: stopped at the third; another answer: not tried again"
       # As release.yml reads it after logging out: with no login at all. The
       # job's registry has no authentication, so here this proves the script,
       # not a package's visibility.
@@ -791,6 +837,9 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
+        with:
+          version: v3.22.2
+          token: ""
       - run: pip install pyyaml
       # --self-test first, for the rbac job's reason: it renders the chart with
       # the refusal removed and fails unless exactly the refusal cases fail.

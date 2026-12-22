@@ -33,8 +33,8 @@ credential, GitHub gives the same answer for a repository that does not
 exist, so a typo in the console's URL would also only warn. That URL is a
 constant in `publish-chart.sh`, reviewed like any other line.
 
-Then it packages the chart, pushes it to `oci://ghcr.io/thonicdev/charts`, pulls
-it back, checks it is byte for byte what was pushed, and renders it. After the
+Then it packages the chart, pushes it to `oci://ghcr.io/thonicdev/charts` (again,
+three times in all, when the registry loses it before tagging it), pulls it back, checks it is byte for byte what was pushed, and renders it. After the
 registry login is gone, `.github/scripts/read-chart-anonymously.sh` reads it
 once more with no login, so a package nobody else can read fails the release
 instead of the first install. `chart.yml` runs both scripts on every pull

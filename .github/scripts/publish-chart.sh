@@ -57,6 +57,12 @@
 #     replace what `--version` resolves to. Only an explicit "not found" from
 #     the registry counts as absent; any other answer stops the run.
 #
+# The registry now and then loses a manifest between taking it and tagging it,
+# and the push ends on `failed to perform "Tag" on destination: ... not found`.
+# That answer alone is tried again, three pushes in all, and each time only once
+# the registry has said again that it does not hold the version. When it does
+# hold it, the comparison below says whether it is this chart.
+#
 # After the push it pulls the chart back, compares it byte for byte with the
 # package it pushed, and renders the pulled copy. Whether a stranger can read
 # it is .github/scripts/read-chart-anonymously.sh's question, asked after the
@@ -149,15 +155,22 @@ else
   fi
 fi
 
-if out=$(helm show chart "$repo/$name" --version "$version" "${plain[@]}" 2>&1); then
+# held: 0 when the registry holds this version, 1 when it says it does not. Any
+# other answer stops the run.
+held() {
+  local out
+  if out=$(helm show chart "$repo/$name" --version "$version" "${plain[@]}" 2>&1); then return 0; fi
+  # ": not found" at the end of the line, the reference the registry does not
+  # hold: Helm 3.22 also says "basic credential not found", which is no answer.
+  if ! printf '%s\n' "$out" | grep -qiE ': not found$|manifest unknown|name unknown|MANIFEST_UNKNOWN|NAME_UNKNOWN'; then
+    echo "could not tell whether $repo/$name $version is already published, so nothing was pushed:" >&2
+    printf '%s\n' "$out" | sed 's/^/    /' >&2
+    exit 1
+  fi
+  return 1
+}
+if held; then
   echo "REFUSED: $repo/$name $version is already published, and a published version is never replaced. Bump the chart's version" >&2
-  exit 1
-fi
-# ": not found" at the end of the line, the reference the registry does not
-# hold: Helm 3.22 also says "basic credential not found", which is no answer.
-if ! printf '%s\n' "$out" | grep -qiE ': not found$|manifest unknown|name unknown|MANIFEST_UNKNOWN|NAME_UNKNOWN'; then
-  echo "could not tell whether $repo/$name $version is already published, so nothing was pushed:" >&2
-  printf '%s\n' "$out" | sed 's/^/    /' >&2
   exit 1
 fi
 
@@ -167,13 +180,20 @@ helm package "$chart" --destination "$work/out"
 pkg="$work/out/$name-$version.tgz"
 [ -f "$pkg" ] || { echo "helm package did not write $pkg" >&2; exit 1; }
 
-helm push "$pkg" "$repo" "${plain[@]}" 2>&1 | tee "$work/push.log"
-digest=$(sed -n 's/^Digest:[[:space:]]*//p' "$work/push.log")
-[ -n "$digest" ] || { echo "the push printed no digest - nothing says the registry holds the chart" >&2; exit 1; }
+for push in 1 2 3; do
+  if helm push "$pkg" "$repo" "${plain[@]}" 2>&1 | tee "$work/push.log"; then break; fi
+  grep -qE 'failed to perform "Tag" on destination: .*not found$' "$work/push.log" || exit 1
+  if held; then echo "the registry holds $name $version all the same"; break; fi
+  [ "$push" -lt 3 ] || { echo "the registry lost the chart three times, so nothing was published" >&2; exit 1; }
+  echo "the registry lost the chart before tagging it; pushing it again"
+  sleep "${PUSH_WAIT:-10}"
+done
 
 # Read it back. helm pull writes into the destination and does not create it.
 mkdir -p "$work/back"
-helm pull "$repo/$name" --version "$version" --destination "$work/back" "${plain[@]}"
+helm pull "$repo/$name" --version "$version" --destination "$work/back" "${plain[@]}" 2>&1 | tee "$work/pull.log"
+digest=$(sed -n 's/^Digest:[[:space:]]*//p' "$work/pull.log")
+[ -n "$digest" ] || { echo "the pull printed no digest - nothing says what the registry holds" >&2; exit 1; }
 back="$work/back/$name-$version.tgz"
 [ -f "$back" ] || { echo "the registry did not return $name $version" >&2; exit 1; }
 if ! cmp -s "$pkg" "$back"; then
