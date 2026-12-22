@@ -130,7 +130,7 @@ on more only if everyone who can sign in should have it.
 rbac:
   readSecrets: false       # Secrets page and Helm releases; exposes every Secret
   customResources: false   # browse custom resources (wildcard read)
-  applications: false      # the applications page: list on six custom kinds
+  applications: false      # the applications page: list on seven custom kinds
   write: false             # edit, delete, scale, drain; treat it as cluster-admin
   exec: false              # shells and port-forwards in any pod
   debug: false             # debug containers, with exec; they cannot be removed
@@ -232,7 +232,7 @@ The settings people change most. Every other one is described in
 | `auth.trustedProxies` | `[]` | Ingress controller addresses, for password sign-in |
 | `rbac.readSecrets` | `false` | Read every Secret |
 | `rbac.customResources` | `false` | Read every custom resource |
-| `rbac.applications` | `false` | Applications page: routes, certificates, databases, Argo CD and Flux objects |
+| `rbac.applications` | `false` | Applications page: routes, certificates, databases, Argo CD, Flux and KEDA objects |
 | `rbac.write` | `false` | Edit and delete (cluster-admin in effect) |
 | `rbac.exec` | `false` | Pod shells and port-forwards |
 | `rbac.debug` | `false` | Debug containers, with `rbac.exec` |

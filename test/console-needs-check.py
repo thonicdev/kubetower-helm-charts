@@ -62,7 +62,7 @@ OFF_BY_DEFAULT = {
 }
 
 # What rbac.applications grants beyond the defaults, and nothing else: the
-# applications page's six custom kinds, list only.
+# applications page's seven custom kinds, list only.
 APPLICATIONS = {
     ("gateway.networking.k8s.io", "httproutes", "list", ()),
     ("cert-manager.io", "certificates", "list", ()),
@@ -70,6 +70,7 @@ APPLICATIONS = {
     ("argoproj.io", "applications", "list", ()),
     ("kustomize.toolkit.fluxcd.io", "kustomizations", "list", ()),
     ("helm.toolkit.fluxcd.io", "helmreleases", "list", ()),
+    ("keda.sh", "scaledobjects", "list", ()),
 }
 
 # What naming every extra must grant beyond the rbac switches: the reads the
@@ -328,7 +329,7 @@ def check(chart, needs):
           f"on, {len(added)} rule(s) more: {added}")
 
     # rbac.applications, on its own terms: off by default, and on it adds the
-    # six lists to the defaults' role and nothing else.
+    # seven lists to the defaults' role and nothing else.
     apps_on = granted(render(chart, {**defaults, "applications": True}))
     apps_off = granted(plain)
     bad = bool(defaults.get("applications") or apps_on - apps_off != APPLICATIONS or apps_off - apps_on)
@@ -337,7 +338,7 @@ def check(chart, needs):
           f"{len(apps_on - apps_off)} grant(s), {len(APPLICATIONS & (apps_on - apps_off))} of the page's "
           f"{len(APPLICATIONS)} lists")
     for grant in sorted((apps_on - apps_off) ^ APPLICATIONS):
-        print(f"        {'granted, not one of the six' if grant in apps_on else 'not granted'}: {name(grant)}")
+        print(f"        {'granted, not one of the seven' if grant in apps_on else 'not granted'}: {name(grant)}")
 
     # The same verbs written in another order are one rule: two lines with
     # [get, list] and [list, get] on two resources render one rule naming

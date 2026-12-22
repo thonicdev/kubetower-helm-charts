@@ -70,7 +70,7 @@
 
 derivedFrom:
   repository: https://github.com/thonicdev/kubetower
-  commit: 7605f07e6cb63bb64890d971594041460612b9d7
+  commit: d213a04c93c121bcbd13e6d4f0d8ec830a7111a3
 
 needs:
   # Asked before every write, exec and forward, about the person signed in. A
@@ -162,9 +162,11 @@ needs:
 
   # The applications page (console 0.8.0): the routes, certificates and
   # databases an application is made of, and the Argo CD or Flux object that
-  # manages it, which a stop or a start would be undone by. Six kinds, list
-  # only, each through the person's access review; a kind the cluster does not
-  # serve reads as none. Off by default, like the page, which is off on every
+  # manages it, which a stop or a start would be undone by. Since console 0.9.1,
+  # KEDA's ScaledObjects too, read before a stop or a start of a Deployment or a
+  # StatefulSet, which they would undo as well. Seven kinds, list only, each
+  # through the person's access review; a kind the cluster does not serve reads
+  # as none. Off by default, like the page, which is off on every
   # cluster until turned on in its settings.
   - {switch: rbac.applications, group: gateway.networking.k8s.io, resource: httproutes, verbs: [list], source: "internal/apps/read.go"}
   - {switch: rbac.applications, group: cert-manager.io, resource: certificates, verbs: [list], source: "internal/apps/read.go"}
@@ -172,6 +174,7 @@ needs:
   - {switch: rbac.applications, group: argoproj.io, resource: applications, verbs: [list], source: "internal/apps/gitops.go"}
   - {switch: rbac.applications, group: kustomize.toolkit.fluxcd.io, resource: kustomizations, verbs: [list], source: "internal/apps/gitops.go"}
   - {switch: rbac.applications, group: helm.toolkit.fluxcd.io, resource: helmreleases, verbs: [list], source: "internal/apps/gitops.go"}
+  - {switch: rbac.applications, group: keda.sh, resource: scaledobjects, verbs: [list], source: "internal/apps/keda.go"}
 
   # Writes. The drawer's manifest editor (a merge patch, internal/edit), the
   # create and Delete controls, and the actions in internal/actions: restart and

@@ -208,6 +208,8 @@ DYNAMIC_CLIENT = {
     ("internal/apps/gitops.go", "gvr"): [
         ("argoproj.io", "applications", "list"), ("kustomize.toolkit.fluxcd.io", "kustomizations", "list"),
         ("helm.toolkit.fluxcd.io", "helmreleases", "list")],
+    # KEDA's ScaledObjects, read before a stop or a start of what they scale.
+    ("internal/apps/keda.go", "gvr"): [("keda.sh", "scaledobjects", "list")],
 }
 
 # A typed client handed to a function instead of called where it is made: the

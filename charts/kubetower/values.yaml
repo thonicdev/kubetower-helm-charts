@@ -172,15 +172,16 @@ rbac:
   # deliberately.
   customResources: false
 
-  # The applications page: list on the six kinds an application is made of or
-  # managed by - Gateway API HTTPRoutes, cert-manager Certificates,
+  # The applications page: list on the seven kinds an application is made of,
+  # managed by or scaled by - Gateway API HTTPRoutes, cert-manager Certificates,
   # CloudNativePG Clusters, Argo CD Applications, Flux Kustomizations and
-  # HelmReleases. Off, like the page, which is off on every cluster until
+  # HelmReleases, KEDA ScaledObjects. Off, like the page, which is off on every cluster until
   # turned on in its settings, by someone with `use` on
   # extras.kubetower.dev/applications, on a console with one replica and a
   # persistent volume; otherwise its switch stays locked. Without this switch
   # the page reports those kinds as failed, and with rbac.write Stop and Start
-  # are refused for an application Argo CD or Flux manages.
+  # are refused for an application Argo CD or Flux manages and, on a cluster
+  # with KEDA, for one that has a Deployment or a StatefulSet to scale.
   applications: false
 
   # create, patch and delete on workloads and config - never update, which the
