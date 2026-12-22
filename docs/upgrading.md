@@ -5,7 +5,7 @@ pass your values file again with `-f`. Plain `--reuse-values` keeps only the
 values the previous release stored, so any key a newer chart adds is missing,
 and the render comes out wrong or fails.
 
-## To 0.9.0: console 0.9.0, the applications page, and the Runtime Inspector's tool container
+## To 0.9.0: console 0.9.1, the applications page, and the Runtime Inspector's tool container
 
 Since console 0.6.0, new to whoever upgrades from chart 0.8.0 (console 0.5.0),
 every extra page `extras` names is on, on every cluster, and under the server
@@ -14,10 +14,10 @@ that is on is the verb `use` on `extras.kubetower.dev/<key>`; with password sign
 person asked about is the chart's ServiceAccount, so bind the role to it
 ([Extra pages](extras.md)).
 
-Chart 0.9.0 installs console 0.9.0 and adds `rbac.applications`, off by
-default: `list` on the six custom kinds the applications page reads (Gateway
+Chart 0.9.0 installs console 0.9.1 and adds `rbac.applications`, off by
+default: `list` on the seven custom kinds the applications page reads (Gateway
 API HTTPRoutes, cert-manager Certificates, CloudNativePG Clusters, Argo CD
-Applications, Flux Kustomizations and HelmReleases). `rbac.read` now grants
+Applications, Flux Kustomizations and HelmReleases, KEDA ScaledObjects). `rbac.read` now grants
 `list` on `controllerrevisions`, which the page reads beside StatefulSets and
 DaemonSets.
 
@@ -38,6 +38,27 @@ helm upgrade kubetower <chart> --version 0.9.0 --reset-then-reuse-values
 ```
 
 To read the applications page's kinds, add `--set rbac.applications=true`.
+
+**With several replicas**, the upgrade also moves Valkey from 9.1.2 to 9.2.2.
+Its pod restarts, so everybody signed in through single sign-on is signed out.
+A password session is not kept there, and goes on.
+
+**Going back to chart 0.8.0**, on a release with a persistent volume: the
+console converts the extra pages turned on in Settings at its first start, and
+console 0.5.0 reads the converted file as nothing turned on. The original is
+kept beside it. After the rollback, put it back and restart:
+
+```bash
+helm history kubetower -n kubetower      # the last revision on chart 0.8.0
+helm rollback kubetower <revision> -n kubetower
+kubectl -n kubetower rollout status deployment/kubetower
+kubectl -n kubetower exec deployment/kubetower -- \
+  cp /var/lib/kubetower/extras.per-cluster.json /var/lib/kubetower/extras.json
+kubectl -n kubetower rollout restart deployment/kubetower
+```
+
+If nothing was ever changed in Settings > Extra, there is no copy and nothing
+to put back.
 
 ## To 0.8.0: console 0.5.0, and three extras named on their reads
 
