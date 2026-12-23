@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
         with:
-          version: v3.22.2
+          version: v4.3.3
           token: ""
 
       # The defaults are what most people install, so they are linted first and
@@ -544,7 +544,7 @@ jobs:
           persist-credentials: false
       - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
         with:
-          version: v3.22.2
+          version: v4.3.3
           token: ""
       # Go for test/hostcalls: derive-needs reads the extras' Host calls with
       # Go's own parser and type checker. It needs only the standard library,
@@ -838,7 +838,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4.3.1
         with:
-          version: v3.22.2
+          version: v4.3.3
           token: ""
       - run: pip install pyyaml
       # --self-test first, for the rbac job's reason: it renders the chart with
