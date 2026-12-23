@@ -70,7 +70,7 @@
 
 derivedFrom:
   repository: https://github.com/thonicdev/kubetower
-  commit: d213a04c93c121bcbd13e6d4f0d8ec830a7111a3
+  commit: 1b61721f76e13943c182f29f3eab7bc287cc1409
 
 needs:
   # Asked before every write, exec and forward, about the person signed in. A
