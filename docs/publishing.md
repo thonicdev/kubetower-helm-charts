@@ -43,4 +43,3 @@ request against a registry that lives only for the job, and proves each refusal,
 the missing-credential warning (from a local server answering 401) and a
 matching tag's tie, so a release takes no step CI has not taken. The job holding
 the package token installs nothing and runs only actions pinned to a commit.
-Nobody has pushed a tag yet.

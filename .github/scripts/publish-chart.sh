@@ -155,6 +155,7 @@ else
   fi
 fi
 
+tried=
 # held: 0 when the registry holds this version, 1 when it says it does not. Any
 # other answer stops the run.
 held() {
@@ -163,7 +164,7 @@ held() {
   # ": not found" at the end of the line, the reference the registry does not
   # hold: Helm 3.22 also says "basic credential not found", which is no answer.
   if ! printf '%s\n' "$out" | grep -qiE ': not found$|manifest unknown|name unknown|MANIFEST_UNKNOWN|NAME_UNKNOWN'; then
-    echo "could not tell whether $repo/$name $version is already published, so nothing was pushed:" >&2
+    echo "could not tell whether $repo/$name $version is already published, so nothing ${tried:+more }was pushed:" >&2
     printf '%s\n' "$out" | sed 's/^/    /' >&2
     exit 1
   fi
@@ -181,6 +182,7 @@ pkg="$work/out/$name-$version.tgz"
 [ -f "$pkg" ] || { echo "helm package did not write $pkg" >&2; exit 1; }
 
 for push in 1 2 3; do
+  tried=1
   if helm push "$pkg" "$repo" "${plain[@]}" 2>&1 | tee "$work/push.log"; then break; fi
   grep -qE 'failed to perform "Tag" on destination: .*not found$' "$work/push.log" || exit 1
   if held; then echo "the registry holds $name $version all the same"; break; fi
