@@ -5,6 +5,19 @@ pass your values file again with `-f`. Plain `--reuse-values` keeps only the
 values the previous release stored, so any key a newer chart adds is missing,
 and the render comes out wrong or fails.
 
+## To 0.9.1: console 0.9.2
+
+Chart 0.9.1 installs console 0.9.2. The role grants what it did in chart 0.9.0,
+and no value is added or renamed. With `extras` naming `cnpg`, a cluster's page
+now has a choice of database beside Connect where databases are declared, and
+proposes a declared one first when the cluster's own is `app`. The page also reads CloudNativePG's
+DatabaseRoles, which the chart's role already grants. With single sign-on, a
+person who may list Databases but not DatabaseRoles sees that refusal on the
+page.
+
+What the console itself changes is in its
+[changelog](https://github.com/thonicdev/kubetower/blob/0.9.2/CHANGELOG.md).
+
 ## To 0.9.0: console 0.9.1, the applications page, and the Runtime Inspector's tool container
 
 Since console 0.6.0, new to whoever upgrades from chart 0.8.0 (console 0.5.0),
