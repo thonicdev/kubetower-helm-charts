@@ -238,6 +238,7 @@ The settings people change most. Every other one is described in
 | `rbac.debug` | `false` | Debug containers, with `rbac.exec` |
 | `rbac.metrics` | `true` | CPU and memory columns |
 | `extras` | `[]` | Extra pages to turn on, e.g. `[argocd]`: [docs/extras.md](docs/extras.md) |
+| `kafkaMessages` | `false` | Read the messages of Kafka topics, with `extras: [kafka]` |
 | `ingress.enabled` | `false` | Create an Ingress |
 | `ingress.className` | `""` | Ingress class |
 | `ingress.hosts` / `ingress.tls` | `kubetower.local` / `[]` | Hosts and TLS |

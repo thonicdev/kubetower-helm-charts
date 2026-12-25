@@ -5,6 +5,20 @@ pass your values file again with `-f`. Plain `--reuse-values` keeps only the
 values the previous release stored, so any key a newer chart adds is missing,
 and the render comes out wrong or fails.
 
+## To 0.10.0: console 0.10.0, the Kafka Explorer
+
+Chart 0.10.0 installs console 0.10.0. With `extras` naming `kafka`, the role
+grants `list` on Strimzi's Kafkas, KafkaNodePools, KafkaTopics and KafkaUsers.
+Nothing else in the role changes: no Secret and no port-forward comes with the
+name. Console 0.9.2 and older do not carry the page; they log the key and
+ignore it.
+
+`kafkaMessages`, `false` by default, opens the messages of the topics
+([Kafka messages](extras.md#kafka-messages-kafkamessages)).
+
+What the console itself changes is in its
+[changelog](https://github.com/thonicdev/kubetower/blob/0.10.0/CHANGELOG.md).
+
 ## To 0.9.1: console 0.9.2
 
 Chart 0.9.1 installs console 0.9.2. The role grants what it did in chart 0.9.0,

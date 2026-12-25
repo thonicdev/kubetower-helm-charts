@@ -245,6 +245,13 @@ spec:
                   name: {{ include "kubetower.fullname" . }}-extras
                   key: KT_EXTRA_SETTINGS
             {{- end }}
+            {{- with include "kubetower.kafkaMessages" . }}
+            # Whether the Kafka Explorer reads messages (`kafkaMessages`), on
+            # every cluster. Absent when extraEnv sets KT_KAFKA_MESSAGES
+            # itself, which then wins.
+            - name: KT_KAFKA_MESSAGES
+              value: {{ . | quote }}
+            {{- end }}
             {{- include "kubetower.valkeyEnv" . | nindent 12 }}
             {{- with include "kubetower.goMemLimit" . }}
             # The Go runtime's soft memory limit, a share of the container's
