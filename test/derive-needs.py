@@ -56,7 +56,8 @@ key `extras:` in values.yaml names. An extra reaches the cluster only through
 - every other Host method, as HOST_METHODS says it expands.
 
 A Host method HOST_METHODS does not expand, a `ListQuery` GVR it cannot place,
-a `ListQuery` with no GVR that no such function is handed,
+a `ListQuery` with no GVR that no such function is handed, a GVR set anywhere
+but in the `ListQuery`'s own literal,
 and `crd.GVR()` in a file naming no custom resource each fail the run, and so
 does a HOST_METHODS that does not name the Host's methods exactly.
 
@@ -752,13 +753,38 @@ KIND_LISTS = {("extras/kafka", "listKind"): (4, 5, """{
 }""")}
 
 # A function of an extra's that resolves one kind and returns it: the extra's
-# directory and the function's name, and the extra's constant for that kind,
-# the only one its body may name, in its only Lookup.
-KIND_RESULTS = {("extras/kafka", "kindOf"): "ClusterKind"}
+# directory and the function's name, the extra's constant for that kind, and
+# the function's whole body, compared as KIND_LISTS' is.
+KIND_RESULTS = {("extras/kafka", "kindOf"): ("ClusterKind", """{
+	const unread = "You may not read the custom resource definitions, so whether Strimzi is installed is unknown."
+	registry, err := h.Definitions(r, cluster)
+	if errors.Is(err, extension.ErrUnknownCluster) {
+		return nil, extension.CRD{}, problemf(http.StatusNotFound, CodeUnknownCluster, extension.UnknownClusterText(cluster), err)
+	}
+	var crd extension.CRD
+	if err == nil {
+		crd, err = registry.Lookup(r.Context(), ClusterKind)
+	}
+	switch {
+	case err == nil:
+		return registry, crd, nil
+	case errors.Is(err, extension.ErrUnknownKind):
+		return nil, crd, problemf(http.StatusNotFound, CodeKindUnknown, "Strimzi is not installed on this cluster.", nil)
+	case errors.Is(err, extension.ErrNotServed):
+		return nil, crd, problemf(http.StatusNotFound, CodeKindNotServed,
+			"Strimzi's Kafka kind is defined on this cluster, and no version of it is served.", err)
+	}
+	if p := refused(err, unread); p != nil {
+		return nil, crd, p
+	}
+	return nil, crd, problemf(http.StatusBadGateway, CodeCatalogueUnreadable,
+		"The custom resource catalog could not be read, so whether Strimzi is installed is unknown.", err)
+}""")}
 
 EXTRA_IMPORT = re.compile(r'"github\.com/thonicdev/kubetower/extras/([\w-]+)"')
 EXTRA_KEY = re.compile(r'\bconst\s+Key\s*=\s*"([a-z0-9-]+)"')
 LIST_QUERY = re.compile(r'\bListQuery\{')
+LATE_GVR = re.compile(r'\.GVR\b(?!\()[^=!<>\n;(){}]*=(?!=)|&\s*[\w.]+\.GVR\b(?!\()')
 QUERY_GVR = re.compile(r'\bGVR\s*:\s*([^,}\n]+)')
 CRD_CONST = re.compile(r'\b(\w+Kind)\s*=\s*"([a-z0-9-]+)\.([a-z0-9-]+(?:\.[a-z0-9-]+)+)"')
 # The same, its group a constant of the same file: `"kafkas." + group`.
@@ -850,12 +876,6 @@ def bodies_of(func, own):
     return out
 
 
-def writes(code, name):
-    """Where name, or a field of it, is given a value, or its address taken."""
-    return [m.start() for m in re.finditer(
-        r'\b' + name + r'\b[^=!<>\n;(){}]*=(?!=)|&\s*' + name + r'\b', code)]
-
-
 def read_kind_lists(extra, files, crds):
     """Credits each call of a KIND_LISTS function with a list of the kind it is
     handed, and returns {(rel, position)} of the ListQuery literals so handed."""
@@ -904,14 +924,11 @@ def kind_results(extra, files, crds):
     """{directory: {function: kind}} of the KIND_RESULTS functions that do
     resolve the one kind the table says."""
     out = defaultdict(dict)
-    for (directory, func), kind in KIND_RESULTS.items():
+    for (directory, func), (kind, body) in KIND_RESULTS.items():
         own = [(rel, blank_go(raw)) for rel, raw in files if os.path.dirname(rel) == directory]
         if not own:
             continue
-        bodies = bodies_of(func, own)
-        if len(bodies) != 1 or kind not in crds or len(re.findall(r'\.Lookup\b', bodies[0])) != 1 \
-                or not re.search(r'\bcrd, err = registry\.Lookup\(r\.Context\(\), ' + kind + r'\)', bodies[0]) \
-                or len(writes(bodies[0], "crd")) != 1:
+        if kind not in crds or [b.split() for b in bodies_of(func, own)] != [blank_go(body).split()]:
             extra.unplaced.append((directory, f"{func} is not the function KIND_RESULTS describes: read it again"))
             continue
         out[directory][func] = kind
@@ -920,11 +937,13 @@ def kind_results(extra, files, crds):
 
 def resolved(code, pos, results):
     """The kind of the `crd` at pos, when one KIND_RESULTS function gives it
-    its only value in the whole function."""
+    and the whole function has no other `crd`: named once where it is given,
+    and everywhere else as `crd.GVR()`."""
     top, bottom = function_at(code, pos)
-    given = writes(code[top:bottom], "crd")
-    m = re.match(r'crd\b[\w\s,]*:=\s*(\w+)\(', code[top + given[0]:bottom]) if len(given) == 1 else None
-    return results.get(m.group(1)) if m else None
+    given = re.findall(r'\bcrd\b[\w\s,]*:=\s*(\w+)\(', code[top:bottom])
+    named = len(re.findall(r'\bcrd\b', code[top:bottom]))
+    asked = len(re.findall(r'\bcrd\.GVR\(\)', code[top:bottom]))
+    return results.get(given[0]) if len(given) == 1 and named == 1 + asked else None
 
 
 class Extra:
@@ -1034,6 +1053,12 @@ def scan_extra_files(extra, files):
             start = max([f for f in funcs if f <= pos], default=0)
             end = min(f for f in funcs if f > pos)
             return {n for n in re.findall(r'\b(\w+Kind)\b', code[start:end]) if n in crds}
+        # A GVR given after the ListQuery was made, whatever made it: read
+        # nowhere, but in a KIND_LISTS function, whose body is known.
+        for m in LATE_GVR.finditer(code):
+            inside = re.match(r'func\s+(\w+)', code[function_at(code, m.start())[0]:])
+            if not inside or (os.path.dirname(rel), inside.group(1)) not in KIND_LISTS:
+                extra.unplaced.append((at(m.start()), "a GVR set outside its ListQuery, not followed"))
         for m in LIST_QUERY.finditer(text):
             body = braced(text, m.end() - 1)
             g = QUERY_GVR.search(body)
@@ -1231,6 +1256,10 @@ EXTRA_PROBES = [
      'const KustomizationKind = "kustomizations.kustomize.toolkit.fluxcd.io"\n'
      'func g() string { return "Flux, serving " + KustomizationKind }\n'
      'func f(h extension.Host) { h.List(r, c, extension.ListQuery{GVR: crd.GVR()}) }\n'),
+    ("a ListQuery declared with no literal, its GVR set later",
+     'func f(h extension.Host) { var q extension.ListQuery; q.GVR = somewhere.gvr; h.List(r, c, q) }\n'),
+    ("a GVR set through a pointer to it",
+     'func f(h extension.Host) { var q extension.ListQuery; p := &q.GVR; *p = somewhere.gvr; h.List(r, c, q) }\n'),
     ("a Host method the scan does not know",
      'func f(h extension.Host) { h.Exec(r, c, "ns", "pod") }\n'),
     ("an unknown Host method after a string spelling a call",
@@ -1410,6 +1439,8 @@ MUST_BE_UNPLACED = {"crd.GVR() in a file naming no custom resource",
                     "crd.GVR() in a function naming no kind, beside one that does",
                     "crd.GVR() in a function naming a kind only in a string",
                     "an interface of the extra's own with a Host method",
+                    "a ListQuery declared with no literal, its GVR set later",
+                    "a GVR set through a pointer to it",
                     }
 
 # Probes the scan must refuse by following the Host to the call and crediting
@@ -1527,8 +1558,10 @@ KIND_LIST_BODY = ('{\n\tcrd, err := registry.Lookup(r.Context(), kind)\n\t_ = er
                   '\th.List(r, cluster, q)\n}')
 KIND_LIST_FUNC = ('func listKind(r *http.Request, h extension.Host, cluster string, registry extension.CRDRegistry, '
                   'kind string, q extension.ListQuery) ' + KIND_LIST_BODY + '\n')
-KIND_OF_FUNC = ('func kindOf(r *http.Request, h extension.Host) (extension.CRDRegistry, extension.CRD) {\n'
-                '\tvar crd extension.CRD\n\tcrd, err = registry.Lookup(r.Context(), WidgetKind)\n\treturn registry, crd\n}\n')
+KIND_OF_BODY = ('{\n\tvar crd extension.CRD\n\tcrd, err = registry.Lookup(r.Context(), WidgetKind)\n'
+                '\treturn registry, crd\n}')
+KIND_OF_FUNC = ('func kindOf(r *http.Request, h extension.Host) (extension.CRDRegistry, extension.CRD) '
+                + KIND_OF_BODY + '\n')
 HELD = ('func f(h extension.Host) {\n\tq := extension.ListQuery{Limit: 1}\n\tq.LabelSelector = "a"\n'
         '\tlistKind(r, h, c, reg, WidgetKind, q)\n%s}\n')
 GIVEN = ('func f(h extension.Host) {\n\tregistry, crd := kindOf(r, h)\n%s'
@@ -1559,6 +1592,14 @@ KIND_LIST_PROBES = [
     ("a kind another function resolved", KIND_OF_FUNC + GIVEN % "", True),
     ("a kind resolved again", KIND_OF_FUNC + GIVEN % "\tcrd, _ = registry.Lookup(ctx, other)\n", False),
     ("a kind changed through a pointer", KIND_OF_FUNC + GIVEN % "\tchange(&crd)\n", False),
+    ("a kind of a closure's own", KIND_OF_FUNC + 'func f(h extension.Host) {\n\tregistry, crd := kindOf(r, h)\n'
+     '\t_ = crd.GVR()\n\tlist := func(crd extension.CRD) { h.List(r, c, extension.ListQuery{GVR: crd.GVR()}) }\n'
+     '\tlist(somewhere)\n}\n', False),
+    ("a kind declared again in a block", KIND_OF_FUNC + 'func f(h extension.Host) {\n\tregistry, crd := kindOf(r, h)\n'
+     '\t_ = crd.GVR()\n\t{\n\t\tvar crd extension.CRD\n'
+     '\t\th.List(r, c, extension.ListQuery{GVR: crd.GVR()})\n\t}\n}\n', False),
+    ("a function that resolves a kind and returns another",
+     KIND_OF_FUNC.replace("return registry, crd", "return registry, somewhere(registry)") + GIVEN % "", False),
     ("a function that resolves another kind than the table says",
      KIND_OF_FUNC.replace("WidgetKind", "other") + GIVEN % "", False),
 ]
@@ -1619,7 +1660,7 @@ def self_test_extras(extras, needs):
                          f"{extra.unplaced}, not as one it does not know")
     # A list made through a function that is handed the kind (KIND_LISTS).
     want = ("widgets.example.com", "widgets", "list")
-    helpers = {"listKind(r *": (KIND_LISTS, (4, 5, KIND_LIST_BODY)), "kindOf(r *": (KIND_RESULTS, "WidgetKind")}
+    helpers = {"listKind(r *": (KIND_LISTS, (4, 5, KIND_LIST_BODY)), "kindOf(r *": (KIND_RESULTS, ("WidgetKind", KIND_OF_BODY))}
     try:
         for label, text, follows in KIND_LIST_PROBES:
             for spelt, (table, entry) in helpers.items():
