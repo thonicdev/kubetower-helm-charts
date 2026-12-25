@@ -247,8 +247,8 @@ spec:
             {{- end }}
             {{- with include "kubetower.kafkaMessages" . }}
             # Whether the Kafka Explorer reads messages (`kafkaMessages`), on
-            # every cluster. Absent when extras does not name kafka, or when
-            # extraEnv sets KT_KAFKA_MESSAGES itself, which then wins.
+            # every cluster. Absent when extraEnv sets KT_KAFKA_MESSAGES
+            # itself, which then wins.
             - name: KT_KAFKA_MESSAGES
               value: {{ . | quote }}
             {{- end }}

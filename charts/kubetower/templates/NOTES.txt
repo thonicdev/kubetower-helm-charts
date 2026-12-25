@@ -42,15 +42,14 @@ it from extraSettings.
 {{- end }}
 {{- end }}
 
-{{- if .Values.kafkaMessages }}
 {{- if include "kubetower.kafkaMessagesInExtraEnv" . }}
 
-kafkaMessages is IGNORED: extraEnv sets KT_KAFKA_MESSAGES as well, and the
-extraEnv entry wins. Remove one of them.
-{{- else if not (has "kafka" (.Values.extras | default list)) }}
+kafkaMessages is IGNORED: extraEnv sets KT_KAFKA_MESSAGES, and that entry
+decides whether the messages of Kafka topics can be read. Keep one of them: the
+`kafkaMessages` value.
+{{- else if and .Values.kafkaMessages .Values.serverProfile (not (include "kubetower.extrasInExtraEnv" .)) (not (has "kafka" (.Values.extras | default list))) }}
 
 kafkaMessages has no effect: extras does not name kafka.
-{{- end }}
 {{- end }}
 
 1. REACH IT

@@ -172,9 +172,9 @@ extras: [kafka]
 kafkaMessages: true
 ```
 
-While `extras` names `kafka`, the chart sets `KT_KAFKA_MESSAGES` to `off`, the
-default, or `on`, for every cluster the console shows; no setting on the page
-changes it. On, everybody who may use the page and port-forward to the broker
+The chart always sets `KT_KAFKA_MESSAGES`, to `off`, the default, or `on`, for
+every cluster the console shows; no setting on the page changes it, with
+`serverProfile: false` either. On, everybody who may use the page and port-forward to the broker
 pods reads the messages, which often hold personal data. It grants nothing in
 the role. The value is `true` or `false`; anything else is refused before
 anything renders. If `extraEnv` sets `KT_KAFKA_MESSAGES` as well, the

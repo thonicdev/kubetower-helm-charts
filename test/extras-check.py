@@ -35,9 +35,10 @@ own. Checked on the real render, each case against the property it rests on:
    empty and one replica or two.
 
 8. **`kafkaMessages` reaches the console as KT_KAFKA_MESSAGES**, `off` or
-   `on`, only while `extras` names `kafka`; absent from the values, it is off;
-   extraEnv setting KT_KAFKA_MESSAGES wins; what is not a boolean is refused,
-   naming the value; and NOTES says when it does nothing.
+   `on`, whatever `extras` names and under either profile, so false is off
+   everywhere; absent from the values, it is off; extraEnv setting
+   KT_KAFKA_MESSAGES wins, and NOTES says so whatever the value is; what is not
+   a boolean is refused, naming the value; and NOTES says when it does nothing.
 
 That the checksum hashes the ConfigMap rendered beside it, and that changing
 the list changes the Deployment, is test/checksum-check.py's.
@@ -165,10 +166,13 @@ def messages_failures():
     failures = []
     var = "KT_KAFKA_MESSAGES"
     kafka, on = ["--set", "extras={kafka}"], ["--set", "kafkaMessages=true"]
+    desktop = ["--set", "serverProfile=false"]
     own = ["--set", f"extraEnv[0].name={var}", "--set-string", "extraEnv[0].value=on"]
     for args, want in [
-        ([], []),
-        (["--set", "extras={redis}", *on], []),
+        ([], ["off"]),
+        (desktop, ["off"]),
+        ([*desktop, "--set", "extras={redis}"], ["off"]),
+        ([*desktop, *on], ["on"]),
         (kafka, ["off"]),
         ([*kafka, "--set", "kafkaMessages=null"], ["off"]),
         (["--set", "extras={redis,kafka}", *on], ["on"]),
@@ -187,6 +191,9 @@ def messages_failures():
     for args, want in [
         (on, "kafkaMessages has no effect"),
         ([*kafka, *on, *own], "kafkaMessages is IGNORED"),
+        ([*kafka, *own], "kafkaMessages is IGNORED"),
+        (own, "kafkaMessages is IGNORED"),
+        ([*desktop, *on], None),
         ([*kafka, *on], None),
         (kafka, None),
         ([], None),
@@ -259,5 +266,5 @@ if __name__ == "__main__":
               "reference it and its checksum is on the pod; extraEnv wins; what is not a list of keys, "
               "or page -> setting -> boolean, is refused; NOTES names a setting's page extras leaves out, "
               "and never warns that the extra pages cannot be turned on per cluster; kafkaMessages renders "
-              "KT_KAFKA_MESSAGES, off unless true, only with kafka in extras")
+              "KT_KAFKA_MESSAGES, off unless true, whatever extras names")
     sys.exit(1 if failures else 0)

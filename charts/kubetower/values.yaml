@@ -570,9 +570,9 @@ extraSettings: {}
 # The messages of Kafka topics, on the `kafka` extra's pages. false, the
 # default: nobody reads them, on any cluster. true: everybody who may use the
 # page and port-forward to the broker pods reads them, on every cluster. They
-# often hold personal data. Rendered as KT_KAFKA_MESSAGES, `off` or `on`, while
-# `extras` names `kafka`; extraSettings cannot carry it. extraEnv setting
-# KT_KAFKA_MESSAGES as well wins (NOTES says so).
+# often hold personal data. Rendered as KT_KAFKA_MESSAGES, `off` or `on`, which
+# extraSettings cannot carry. extraEnv setting KT_KAFKA_MESSAGES as well wins
+# (NOTES says so).
 kafkaMessages: false
 
 extraEnv: []

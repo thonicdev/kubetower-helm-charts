@@ -50,7 +50,8 @@ key `extras:` in values.yaml names. An extra reaches the cluster only through
   resources whose `plural.group` constants the same file names, or an
   expression placed in EXTRA_GVRS below;
 - every call of a function named in KIND_LISTS below, which is handed a custom
-  resource's kind and sets the ListQuery's GVR itself;
+  resource's kind and sets the ListQuery's GVR itself; and `crd.GVR()` where
+  `crd` comes from a function named in KIND_RESULTS;
 - every typed client call, as for the console's own code;
 - every other Host method, as HOST_METHODS says it expands.
 
@@ -663,6 +664,10 @@ HOST_METHODS = {
 #                              the resource, so an entry cannot outlive the
 #                              code that reads it
 #                "any-kind"    as above, among others
+#
+# An entry answers for its whole file: a ListQuery added there with the same
+# expression, for another resource, is credited to the entry and not reported.
+# KIND_RESULTS below follows the value instead, function by function.
 CERT = ["cert-manager.io/certificates", "cert-manager.io/certificaterequests",
         "cert-manager.io/issuers", "cert-manager.io/clusterissuers",
         "acme.cert-manager.io/orders", "acme.cert-manager.io/challenges"]
@@ -693,8 +698,6 @@ EXTRA_GVRS = {
         "postgresql.cnpg.io/" + k for k in
         ("clusters", "backups", "scheduledbackups", "poolers", "databases", "databaseroles", "publications",
          "subscriptions")],
-    # The kind is resolved in reads.go (kindOf), and it is always Kafka.
-    ("extras/kafka/overview.go", "crd.GVR()"): ["kafka.strimzi.io/kafkas"],
     ("extras/netinspect/read.go", "crd.GVR()"): [
         "crd.projectcalico.org/networkpolicies", "crd.projectcalico.org/globalnetworkpolicies",
         "policy.networking.k8s.io/adminnetworkpolicies", "policy.networking.k8s.io/baselineadminnetworkpolicies"],
@@ -731,14 +734,27 @@ EXTRA_GVRS = {
 }
 
 # A function of an extra's that lists the custom resource whose kind it is
-# handed: the extra's directory and the function's name, and where in its
-# arguments, from 0, the kind and the ListQuery are. The kind is one of the extra's own
-# constants at each call, and the ListQuery names no GVR: the function sets it.
-# Its body is held to KIND_LIST_BODY, so an entry cannot outlive the code it
-# describes.
-KIND_LISTS = {("extras/kafka", "listKind"): (4, 5)}
-KIND_LIST_BODY = (r'\bcrd\s*,\s*err\s*:?=\s*registry\.Lookup\([^,]*(?:\(\))?,\s*kind\)', r'\bq\.GVR\s*=\s*crd\.GVR\(\)',
-                  r'\.List\([^)]*\bq\)')
+# handed: the extra's directory and the function's name; where in its
+# arguments, from 0, the kind and the ListQuery are; and its whole body. The
+# body is compared, comments, strings and spacing aside, so a change to the
+# function fails the run until somebody has read it again and changed it here.
+KIND_LISTS = {("extras/kafka", "listKind"): (4, 5, """{
+	crd, err := registry.Lookup(r.Context(), kind)
+	if errors.Is(err, extension.ErrUnknownKind) || errors.Is(err, extension.ErrNotServed) {
+		return extension.Page{}, Source{State: "absent"}
+	}
+	if err != nil {
+		return extension.Page{}, sourceOf(kind, extension.Page{}, err)
+	}
+	q.GVR = crd.GVR()
+	page, err := h.List(r, cluster, q)
+	return page, sourceOf(kind, page, err)
+}""")}
+
+# A function of an extra's that resolves one kind and returns it: the extra's
+# directory and the function's name, and the extra's constant for that kind,
+# the only one its body may name, in its only Lookup.
+KIND_RESULTS = {("extras/kafka", "kindOf"): "ClusterKind"}
 
 EXTRA_IMPORT = re.compile(r'"github\.com/thonicdev/kubetower/extras/([\w-]+)"')
 EXTRA_KEY = re.compile(r'\bconst\s+Key\s*=\s*"([a-z0-9-]+)"')
@@ -817,20 +833,41 @@ def arguments(code, start):
     return len(code), out
 
 
+def function_at(code, pos):
+    """(from, to) of the top-level function pos is in, up to the next one."""
+    starts = [f.start() for f in re.finditer(r'(?m)^func\b', code)]
+    return max([s for s in starts if s <= pos], default=0), min([s for s in starts if s > pos], default=len(code))
+
+
+def bodies_of(func, own):
+    """The body of each top-level function of that name in own, blanked."""
+    out = []
+    for _, code in own:
+        for m in re.finditer(r'(?m)^func\s+' + func + r'\(', code):
+            closed, _ = arguments(code, m.end() - 1)
+            opened = code.index("{\n", closed)
+            out.append(braced(code, opened))
+    return out
+
+
+def writes(code, name):
+    """Where name, or a field of it, is given a value, or its address taken."""
+    return [m.start() for m in re.finditer(
+        r'\b' + name + r'\b[^=!<>\n;(){}]*=(?!=)|&\s*' + name + r'\b', code)]
+
+
 def read_kind_lists(extra, files, crds):
     """Credits each call of a KIND_LISTS function with a list of the kind it is
     handed, and returns {(rel, position)} of the ListQuery literals so handed."""
     handed = set()
-    for (directory, func), (kind_at, query_at) in KIND_LISTS.items():
-        own = [(rel, raw, blank_go(raw)) for rel, raw in files if os.path.dirname(rel) == directory]
+    for (directory, func), (kind_at, query_at, body) in KIND_LISTS.items():
+        own = [(rel, blank_go(raw)) for rel, raw in files if os.path.dirname(rel) == directory]
         if not own:
             continue
-        bodies = [braced(code, m.start()) for _, _, code in own for m in re.finditer(r'(?m)^func\s+' + func + r'\(', code)]
-        if len(bodies) != 1 or not all(re.search(want, bodies[0]) for want in KIND_LIST_BODY):
-            extra.unplaced.append((directory, f"KIND_LISTS names {func}, which does not list the kind it is handed"))
+        if [b.split() for b in bodies_of(func, own)] != [blank_go(body).split()]:
+            extra.unplaced.append((directory, f"{func} is not the function KIND_LISTS describes: read it again"))
             continue
-        for rel, raw, code in own:
-            starts = [f.start() for f in re.finditer(r'(?m)^func\b', code)] + [len(code)]
+        for rel, code in own:
             for m in re.finditer(r'\b' + func + r'\b', code):
                 where = f"{rel}:{line_of(code, m.start())}"
                 if re.search(r'(?:\A|\n)func\s+\Z', code[:m.start()]):
@@ -845,19 +882,49 @@ def read_kind_lists(extra, files, crds):
                     continue
                 group, resource = crds[kind]
                 extra.found[(group, resource, "list")].add(where)
-                # The ListQuery it is handed: spelt out in the call, or held in
-                # a variable of the same function that nothing gives a GVR.
+                # The ListQuery it is handed: spelt out, and nothing around it,
+                # or held in a variable used for nothing else in the whole
+                # function. Any other is left to be refused for want of a GVR.
                 begin, end = args[query_at]
+                given = code[begin:end].strip()
                 spelt = LIST_QUERY.search(code, begin, end)
-                if spelt:
+                if spelt and re.fullmatch(r'(?:\w+\.)?', code[begin:spelt.start()].strip()) \
+                        and given.endswith(braced(code, spelt.end() - 1)):
                     handed.add((rel, spelt.start()))
-                    continue
-                held = code[begin:end].strip()
-                top = max([s for s in starts if s <= m.start()], default=0)
-                if re.fullmatch(r'\w+', held) and not re.search(r'\b' + held + r'\.GVR\b', code[top:m.start()]):
-                    for q in re.finditer(r'\b' + held + r'\s*:=\s*(?:\w+\.)?(ListQuery\{)', code[top:m.start()]):
-                        handed.add((rel, top + q.start(1)))
+                elif re.fullmatch(r'\w+', given):
+                    top, bottom = function_at(code, m.start())
+                    made = list(re.finditer(r'\b' + given + r'\s*:=\s*(?:\w+\.)?(ListQuery\{)', code[top:bottom]))
+                    fields = re.findall(r'\b' + given + r'\.(?!GVR\b)\w+\s*=(?!=)', code[top:bottom])
+                    if len(made) == 1 and len(re.findall(r'\b' + given + r'\b', code[top:bottom])) == 2 + len(fields):
+                        handed.add((rel, top + made[0].start(1)))
     return handed
+
+
+def kind_results(extra, files, crds):
+    """{directory: {function: kind}} of the KIND_RESULTS functions that do
+    resolve the one kind the table says."""
+    out = defaultdict(dict)
+    for (directory, func), kind in KIND_RESULTS.items():
+        own = [(rel, blank_go(raw)) for rel, raw in files if os.path.dirname(rel) == directory]
+        if not own:
+            continue
+        bodies = bodies_of(func, own)
+        if len(bodies) != 1 or kind not in crds or len(re.findall(r'\.Lookup\b', bodies[0])) != 1 \
+                or not re.search(r'\bcrd, err = registry\.Lookup\(r\.Context\(\), ' + kind + r'\)', bodies[0]) \
+                or len(writes(bodies[0], "crd")) != 1:
+            extra.unplaced.append((directory, f"{func} is not the function KIND_RESULTS describes: read it again"))
+            continue
+        out[directory][func] = kind
+    return out
+
+
+def resolved(code, pos, results):
+    """The kind of the `crd` at pos, when one KIND_RESULTS function gives it
+    its only value in the whole function."""
+    top, bottom = function_at(code, pos)
+    given = writes(code[top:bottom], "crd")
+    m = re.match(r'crd\b[\w\s,]*:=\s*(\w+)\(', code[top + given[0]:bottom]) if len(given) == 1 else None
+    return results.get(m.group(1)) if m else None
 
 
 class Extra:
@@ -940,6 +1007,7 @@ def scan_extra_files(extra, files):
             if m.group(3) in consts:
                 crds[m.group(1)] = (consts[m.group(3)], m.group(2))
     handed = read_kind_lists(extra, files, crds)
+    results = kind_results(extra, files, crds)
     for rel, line, method, kind in host_uses(files):
         where = f"{rel}:{line}"
         if kind == "own":
@@ -996,6 +1064,9 @@ def scan_extra_files(extra, files):
                         extra.found[(group, resource, "list")].add(at(m.start()))
             elif expr in gvr_vars:
                 group, resource = gvr_vars[expr]
+                extra.found[(group, resource, "list")].add(at(m.start()))
+            elif expr == "crd.GVR()" and resolved(code, m.start(), results.get(os.path.dirname(rel), {})):
+                group, resource = crds[resolved(code, m.start(), results[os.path.dirname(rel)])]
                 extra.found[(group, resource, "list")].add(at(m.start()))
             elif expr == "crd.GVR()" and named_in(m.start()):
                 for name in named_in(m.start()):
@@ -1447,20 +1518,25 @@ EXTRA_CLEAN = [
 ]
 
 
-# Lists made through a function handed the kind, each beside the same constants:
-# the label, the rest of the file, and whether the scan must follow it to the
-# kind or refuse it.
+# Lists made through a function handed the kind, or given one, each beside the
+# same constants: the label, the rest of the file, and whether the scan must
+# follow it to WidgetKind or refuse it.
 KIND_LIST_HEAD = ('const group = "widgets.example.com"\nconst WidgetKind = "widgets." + group\n'
                   'const other = "gadgets"\n')
+KIND_LIST_BODY = ('{\n\tcrd, err := registry.Lookup(r.Context(), kind)\n\t_ = err\n\tq.GVR = crd.GVR()\n'
+                  '\th.List(r, cluster, q)\n}')
 KIND_LIST_FUNC = ('func listKind(r *http.Request, h extension.Host, cluster string, registry extension.CRDRegistry, '
-                  'kind string, q extension.ListQuery) {\n\tcrd, err := registry.Lookup(r.Context(), kind)\n'
-                  '\t_ = err\n\tq.GVR = crd.GVR()\n\th.List(r, cluster, q)\n}\n')
+                  'kind string, q extension.ListQuery) ' + KIND_LIST_BODY + '\n')
+KIND_OF_FUNC = ('func kindOf(r *http.Request, h extension.Host) (extension.CRDRegistry, extension.CRD) {\n'
+                '\tvar crd extension.CRD\n\tcrd, err = registry.Lookup(r.Context(), WidgetKind)\n\treturn registry, crd\n}\n')
+HELD = ('func f(h extension.Host) {\n\tq := extension.ListQuery{Limit: 1}\n\tq.LabelSelector = "a"\n'
+        '\tlistKind(r, h, c, reg, WidgetKind, q)\n%s}\n')
+GIVEN = ('func f(h extension.Host) {\n\tregistry, crd := kindOf(r, h)\n%s'
+         '\th.List(r, c, extension.ListQuery{GVR: crd.GVR()})\n}\n')
 KIND_LIST_PROBES = [
     ("a ListQuery spelt out in the call", KIND_LIST_FUNC +
      'func f(h extension.Host) { listKind(r, h, x("a", 1), reg, WidgetKind, extension.ListQuery{Limit: 1}) }\n', True),
-    ("a ListQuery held in a variable", KIND_LIST_FUNC +
-     'func f(h extension.Host) {\n\tq := extension.ListQuery{Limit: 1}\n\tq.LabelSelector = "a"\n'
-     '\tlistKind(r, h, c, reg, WidgetKind, q)\n}\n', True),
+    ("a ListQuery held in a variable", KIND_LIST_FUNC + HELD % "", True),
     ("a kind that is no constant of the extra's", KIND_LIST_FUNC +
      'func f(h extension.Host, k string) { listKind(r, h, c, reg, k, extension.ListQuery{Limit: 1}) }\n', False),
     ("a ListQuery with no GVR, handed to something else", KIND_LIST_FUNC +
@@ -1469,8 +1545,22 @@ KIND_LIST_PROBES = [
     ("the function kept as a value", KIND_LIST_FUNC +
      'func f(h extension.Host) { run := listKind; run(r, h, c, reg, WidgetKind, q) }\n', False),
     ("a function that lists another kind than the one it is handed",
-     KIND_LIST_FUNC.replace("r.Context(), kind)", "r.Context(), other)") +
-     'func f(h extension.Host) { listKind(r, h, c, reg, WidgetKind, extension.ListQuery{Limit: 1}) }\n', False),
+     KIND_LIST_FUNC.replace("r.Context(), kind)", "r.Context(), other)") + HELD % "", False),
+    ("a function that lists a second kind", KIND_LIST_FUNC.replace(
+        "\tq.GVR = crd.GVR()\n", "\tq.GVR = secrets\n\th.List(r, cluster, q)\n\tq.GVR = crd.GVR()\n") + HELD % "", False),
+    ("a function that changes the GVR it set", KIND_LIST_FUNC.replace(
+        "\tq.GVR = crd.GVR()\n", "\tq.GVR = crd.GVR()\n\tq.GVR.Resource = other\n") + HELD % "", False),
+    ("a ListQuery given a GVR after the call", KIND_LIST_FUNC +
+     HELD % "\tq.GVR = somewhere.gvr\n\th.List(r, c, q)\n", False),
+    ("a ListQuery reached by a pointer", KIND_LIST_FUNC +
+     HELD % "\tp := &q\n\tp.GVR = somewhere.gvr\n\th.List(r, c, *p)\n", False),
+    ("a ListQuery copied", KIND_LIST_FUNC +
+     HELD % "\tp := q\n\tp.GVR = somewhere.gvr\n\th.List(r, c, p)\n", False),
+    ("a kind another function resolved", KIND_OF_FUNC + GIVEN % "", True),
+    ("a kind resolved again", KIND_OF_FUNC + GIVEN % "\tcrd, _ = registry.Lookup(ctx, other)\n", False),
+    ("a kind changed through a pointer", KIND_OF_FUNC + GIVEN % "\tchange(&crd)\n", False),
+    ("a function that resolves another kind than the table says",
+     KIND_OF_FUNC.replace("WidgetKind", "other") + GIVEN % "", False),
 ]
 
 
@@ -1529,9 +1619,13 @@ def self_test_extras(extras, needs):
                          f"{extra.unplaced}, not as one it does not know")
     # A list made through a function that is handed the kind (KIND_LISTS).
     want = ("widgets.example.com", "widgets", "list")
-    KIND_LISTS[("extras/probe", "listKind")] = (4, 5)
+    helpers = {"listKind(r *": (KIND_LISTS, (4, 5, KIND_LIST_BODY)), "kindOf(r *": (KIND_RESULTS, "WidgetKind")}
     try:
         for label, text, follows in KIND_LIST_PROBES:
+            for spelt, (table, entry) in helpers.items():
+                table.pop(("extras/probe", spelt.split("(")[0]), None)
+                if spelt in text:
+                    table[("extras/probe", spelt.split("(")[0])] = entry
             extra = Extra("probe", "probe")
             scan_extra_files(extra, probe_files(KIND_LIST_HEAD + text))
             if follows and (extra.unplaced or set(extra.found) != {want}):
@@ -1539,7 +1633,8 @@ def self_test_extras(extras, needs):
             if not follows and not extra.unplaced:
                 raise SystemExit(f"the extras' scan accepted {label}: {sorted(extra.found)}")
     finally:
-        del KIND_LISTS[("extras/probe", "listKind")]
+        KIND_LISTS.pop(("extras/probe", "listKind"), None)
+        KIND_RESULTS.pop(("extras/probe", "kindOf"), None)
     for label, text in EXTRA_CLEAN:
         extra = Extra("probe", "probe")
         scan_extra_files(extra, probe_files(text))

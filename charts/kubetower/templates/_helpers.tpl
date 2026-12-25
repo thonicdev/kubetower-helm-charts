@@ -387,13 +387,13 @@ boolean, with lower-case keys.
 {{- end -}}
 
 {{/*
-kafkaMessages as KT_KAFKA_MESSAGES: `on` or `off` while `extras` names `kafka`,
-so that false is off whatever the page's own setting says. Empty otherwise,
-and when extraEnv sets KT_KAFKA_MESSAGES itself, which then wins. An absent
-value (a release upgraded with --reuse-values) is off.
+kafkaMessages as KT_KAFKA_MESSAGES: `on` when true, `off` otherwise, whatever
+`extras` names, so that no setting on the page opens what the values keep
+shut. Empty when extraEnv sets KT_KAFKA_MESSAGES itself, which then wins. An
+absent value (a release upgraded with --reuse-values) is off.
 */}}
 {{- define "kubetower.kafkaMessages" -}}
-{{- if and (has "kafka" (.Values.extras | default list)) (not (include "kubetower.kafkaMessagesInExtraEnv" .)) -}}
+{{- if not (include "kubetower.kafkaMessagesInExtraEnv" .) -}}
 {{- ternary "on" "off" (eq (toString .Values.kafkaMessages) "true") -}}
 {{- end -}}
 {{- end -}}
