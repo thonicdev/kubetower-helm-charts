@@ -97,6 +97,10 @@ EXTRA_GRANTS = {
     ('postgresql.cnpg.io', 'publications', "list", ()),
     ('postgresql.cnpg.io', 'scheduledbackups', "list", ()),
     ('postgresql.cnpg.io', 'subscriptions', "list", ()),
+    ('kafka.strimzi.io', 'kafkanodepools', "list", ()),
+    ('kafka.strimzi.io', 'kafkas', "list", ()),
+    ('kafka.strimzi.io', 'kafkatopics', "list", ()),
+    ('kafka.strimzi.io', 'kafkausers', "list", ()),
     ('cilium.io', 'ciliumcidrgroups', "list", ()),
     ('cilium.io', 'ciliumclusterwidenetworkpolicies', "list", ()),
     ('cilium.io', 'ciliumnetworkpolicies', "list", ()),
@@ -138,8 +142,8 @@ NOTHING_OF_THEIR_OWN = ("dns", "kubecron", "redis", "runtime", "pending")
 
 # Every extra the console carries: the role is asserted to grant EXTRA_GRANTS
 # when all are named.
-ALL_EXTRAS = ("argocd", "certmanager", "cnpg", "dns", "events", "kubeadjust",
-              "kubecron", "netinspect", "pending", "redis", "runtime", "security",
+ALL_EXTRAS = ("argocd", "certmanager", "cnpg", "dns", "events", "kafka",
+              "kubeadjust", "kubecron", "netinspect", "pending", "redis", "runtime", "security",
               "storage")
 
 # runtime's key before console 0.2.0, which the console still reads.
@@ -286,11 +290,17 @@ def check(chart, needs):
     absent = sorted(EXTRA_GRANTS - with_extras)
     leaked = sorted(EXTRA_GRANTS & without)
     adding = {k: v ^ without for k, v in plain.items() if v != without}
-    bad = bool(absent or leaked or adding)
+    # Naming an extra gives lists of the tools' own kinds and nothing else: no
+    # Secret, no port-forward, no exec, no proxy - all of the core group.
+    strong = sorted(g for g in with_extras - without if g[0] in ("", "*") or g[1] == "*" or g[2] != "list")
+    bad = bool(absent or leaked or adding or strong)
     ok = ok and not bad
     print(f"{'FAIL' if bad else 'ok  '}  extras: {list(asked)} - {len(EXTRA_GRANTS) - len(absent)} of "
           f"{len(EXTRA_GRANTS)} reads the pages need granted, none of them without the extras, "
-          f"and {', '.join(NOTHING_OF_THEIR_OWN)} alone add {sum(len(v) for v in adding.values())} rule(s)")
+          f"and {', '.join(NOTHING_OF_THEIR_OWN)} alone add {sum(len(v) for v in adding.values())} rule(s); "
+          f"{len(strong)} grant(s) other than a list of a tool's own kind")
+    for grant in strong:
+        print(f"        granted by naming an extra: {name(grant)}")
     for grant in absent:
         print(f"        not granted with the extras: {name(grant)}")
     for grant in leaked:

@@ -34,6 +34,11 @@ own. Checked on the real render, each case against the property it rests on:
    read as `helm install --dry-run=client` prints it, with `extras` set or
    empty and one replica or two.
 
+8. **`kafkaMessages` reaches the console as KT_KAFKA_MESSAGES**, `off` or
+   `on`, only while `extras` names `kafka`; absent from the values, it is off;
+   extraEnv setting KT_KAFKA_MESSAGES wins; what is not a boolean is refused,
+   naming the value; and NOTES says when it does nothing.
+
 That the checksum hashes the ConfigMap rendered beside it, and that changing
 the list changes the Deployment, is test/checksum-check.py's.
 """
@@ -156,6 +161,42 @@ def settings_failures():
     return failures
 
 
+def messages_failures():
+    failures = []
+    var = "KT_KAFKA_MESSAGES"
+    kafka, on = ["--set", "extras={kafka}"], ["--set", "kafkaMessages=true"]
+    own = ["--set", f"extraEnv[0].name={var}", "--set-string", "extraEnv[0].value=on"]
+    for args, want in [
+        ([], []),
+        (["--set", "extras={redis}", *on], []),
+        (kafka, ["off"]),
+        ([*kafka, "--set", "kafkaMessages=null"], ["off"]),
+        (["--set", "extras={redis,kafka}", *on], ["on"]),
+        ([*kafka, *own], ["on"]),
+        ([*kafka, *on, *own[:-1], "extraEnv[0].value=off"], ["off"]),
+    ]:
+        _, env, _ = shape(*args, variable=var)
+        if env != [{"name": var, "value": v} for v in want]:
+            failures.append(f"{args}: {var} is {env}, want {want}")
+    for value in ["on", "1", "yes"]:
+        out = render(*kafka, "--set", f"kafkaMessages={value}")
+        if out.returncode == 0:
+            failures.append(f"NOT REFUSED: --set kafkaMessages={value}")
+        elif "kafkaMessages" not in out.stderr:
+            failures.append(f"--set kafkaMessages={value} refused without naming it: {out.stderr.strip()}")
+    for args, want in [
+        (on, "kafkaMessages has no effect"),
+        ([*kafka, *on, *own], "kafkaMessages is IGNORED"),
+        ([*kafka, *on], None),
+        (kafka, None),
+        ([], None),
+    ]:
+        printed = notes(*args)
+        if (want not in printed) if want else ("kafkaMessages" in printed):
+            failures.append(f"{args}: NOTES {'does not say: ' + want if want else 'names kafkaMessages'}")
+    return failures
+
+
 def check():
     failures = []
 
@@ -205,6 +246,7 @@ def check():
             failures.append(f"--set {value} refused without naming extras: {out.stderr.strip()}")
 
     failures += settings_failures()
+    failures += messages_failures()
     return failures
 
 
@@ -216,5 +258,6 @@ if __name__ == "__main__":
         print("ok    extras and extraSettings render one ConfigMap, KT_EXTRAS and KT_EXTRA_SETTINGS "
               "reference it and its checksum is on the pod; extraEnv wins; what is not a list of keys, "
               "or page -> setting -> boolean, is refused; NOTES names a setting's page extras leaves out, "
-              "and never warns that the extra pages cannot be turned on per cluster")
+              "and never warns that the extra pages cannot be turned on per cluster; kafkaMessages renders "
+              "KT_KAFKA_MESSAGES, off unless true, only with kafka in extras")
     sys.exit(1 if failures else 0)

@@ -42,6 +42,17 @@ it from extraSettings.
 {{- end }}
 {{- end }}
 
+{{- if .Values.kafkaMessages }}
+{{- if include "kubetower.kafkaMessagesInExtraEnv" . }}
+
+kafkaMessages is IGNORED: extraEnv sets KT_KAFKA_MESSAGES as well, and the
+extraEnv entry wins. Remove one of them.
+{{- else if not (has "kafka" (.Values.extras | default list)) }}
+
+kafkaMessages has no effect: extras does not name kafka.
+{{- end }}
+{{- end }}
+
 1. REACH IT
 {{- /* The local port is the one single sign-on sends the browser back to, when
      the redirect is a loopback address: forwarding any other port lands the

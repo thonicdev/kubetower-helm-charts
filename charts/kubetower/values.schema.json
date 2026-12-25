@@ -29,6 +29,10 @@
       "type": "array",
       "items": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]*$" }
     },
+    "kafkaMessages": {
+      "$comment": "Whether the Kafka Explorer reads messages: rendered as KT_KAFKA_MESSAGES, on or off. A string - `--set kafkaMessages=on` - is refused here, naming the value.",
+      "type": "boolean"
+    },
     "extraSettings": {
       "$comment": "The extra pages' settings, page -> setting -> boolean: rendered as KT_EXTRA_SETTINGS, `<page>.<setting>=on|off`, where a dot, a comma or an = in a key would change the meaning. A key is held to the console's own pattern: 2 to 40 characters, lower-case letters, digits and inner hyphens. A string or a number in place of the boolean - `--set extraSettings.argocd.list-column=yes` - is refused here, naming the value.",
       "type": "object",

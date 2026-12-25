@@ -533,6 +533,7 @@ claude:
 # VerticalPodAutoscalers and ControllerRevisions for `kubeadjust`, the
 # ControllerRevisions for `events`, cert-manager's kinds for
 # `certmanager`, CloudNativePG's, DatabaseRoles included, for `cnpg`,
+# Strimzi's Kafkas, node pools, topics and users for `kafka`,
 # Cilium's and Calico's policies for
 # `netinspect`, trivy-operator's, PolicyReport and Kyverno's kinds for
 # `security`) are granted while it is named here,
@@ -565,6 +566,14 @@ extras: []
 #
 # extraEnv setting KT_EXTRA_SETTINGS as well wins (NOTES says so).
 extraSettings: {}
+
+# The messages of Kafka topics, on the `kafka` extra's pages. false, the
+# default: nobody reads them, on any cluster. true: everybody who may use the
+# page and port-forward to the broker pods reads them, on every cluster. They
+# often hold personal data. Rendered as KT_KAFKA_MESSAGES, `off` or `on`, while
+# `extras` names `kafka`; extraSettings cannot carry it. extraEnv setting
+# KT_KAFKA_MESSAGES as well wins (NOTES says so).
+kafkaMessages: false
 
 extraEnv: []
 
