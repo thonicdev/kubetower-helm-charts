@@ -5,6 +5,22 @@ pass your values file again with `-f`. Plain `--reuse-values` keeps only the
 values the previous release stored, so any key a newer chart adds is missing,
 and the render comes out wrong or fails.
 
+## To 0.11.0: console 0.11.0, without the applications page
+
+Chart 0.11.0 installs console 0.11.0, which no longer has the applications
+page. **Start every application the page stopped before you upgrade.** What is
+still stopped stays stopped: Scale on each Deployment and StatefulSet starts
+from the count it ran, and Resume starts each CronJob.
+
+`rbac.applications` is ignored: the role no longer grants the seven lists the
+page read, nor `list` on `controllerrevisions` under `rbac.read` (`extras`
+naming `kubeadjust` or `events` still grants it). A values file that sets it
+still installs, and the notes say to take it out. A later chart removes the
+value.
+
+What the console itself changes is in its
+[changelog](https://github.com/thonicdev/kubetower/blob/0.11.0/CHANGELOG.md).
+
 ## To 0.10.2: console 0.10.2
 
 Chart 0.10.2 installs console 0.10.2. The role grants what it did in chart

@@ -177,10 +177,6 @@ DYNAMIC = {
     # The reviews of the namespace's quota and limit-range lists; the lists
     # themselves are typed calls in the same file, read on their own.
     ("internal/detail/namespace.go", "list"): "none",
-    # The record of an application's stop or start, on the console's own
-    # kubetower.dev/applications: an audit entry, asking the cluster nothing.
-    # The stop and the start are writes through internal/edit, read there.
-    ("internal/web/appstop.go", "req.Verb"): "none",
     # The review of a custom extra's list, of a kind the person chose: custom
     # extras exist on the desktop only. In a pod (s.inCluster) the console
     # registers no route and no menu entry for them, so the chart's role never
@@ -205,16 +201,6 @@ DYNAMIC_CLIENT = {
     ("internal/web/hostlisteach.go", "q.GVR"): "the extension host's walk of one kind, reviewed in internal/web/host.go",
     ("internal/web/apiprereq.go", "found.resource"): "the Application get of the Argo CD prerequisite, reviewed in the same file",
     ("internal/web/customextrastore.go", "gvr"): "a custom extra's list, desktop only, reviewed in the same file",
-    # The applications page's custom kinds, read at the first version the
-    # cluster serves (internal/apps/detail.go and gitops.go name them).
-    ("internal/apps/read.go", "resource"): [
-        ("gateway.networking.k8s.io", "httproutes", "list"), ("cert-manager.io", "certificates", "list"),
-        ("postgresql.cnpg.io", "clusters", "list")],
-    ("internal/apps/gitops.go", "gvr"): [
-        ("argoproj.io", "applications", "list"), ("kustomize.toolkit.fluxcd.io", "kustomizations", "list"),
-        ("helm.toolkit.fluxcd.io", "helmreleases", "list")],
-    # KEDA's ScaledObjects, read before a stop or a start of what they scale.
-    ("internal/apps/keda.go", "gvr"): [("keda.sh", "scaledobjects", "list")],
 }
 
 # A typed client handed to a function instead of called where it is made: the
