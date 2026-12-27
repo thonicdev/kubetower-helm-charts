@@ -7,10 +7,17 @@ and the render comes out wrong or fails.
 
 ## To 0.11.0: console 0.11.0, without the applications page
 
-Chart 0.11.0 installs console 0.11.0, which no longer has the applications
-page. **Start every application the page stopped before you upgrade.** What is
-still stopped stays stopped: Scale on each Deployment and StatefulSet starts
-from the count it ran, and Resume starts each CronJob.
+**Start every application the page stopped before you upgrade.** Console 0.11.0
+no longer has the applications page, and an application that is stopped stays
+stopped. Once upgraded, start its workloads one by one:
+
+- a Deployment or a StatefulSet with Scale, which offers the count it ran;
+- a CronJob with Resume.
+
+The annotation `kubetower.dev/stopped-replicas` says what each was before the
+stop: `"0"` on a Deployment or a StatefulSet that was already at zero, `"true"`
+on a CronJob that was already suspended. Scale does not take a count over 1000:
+set it in the manifest editor.
 
 `rbac.applications` is ignored: the role no longer grants the seven lists the
 page read, nor `list` on `controllerrevisions` under `rbac.read` (`extras`
