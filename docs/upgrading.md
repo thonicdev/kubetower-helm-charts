@@ -25,6 +25,9 @@ naming `kubeadjust` or `events` still grants it). A values file that sets it
 still installs, and the notes say to take it out. A later chart removes the
 value.
 
+The console's ControllerRevisions list, which charts 0.9.0 to 0.10.2 let it read
+by default, is refused unless `rbac.customResources` is on, as before 0.9.0.
+
 What the console itself changes is in its
 [changelog](https://github.com/thonicdev/kubetower/blob/0.11.0/CHANGELOG.md).
 
