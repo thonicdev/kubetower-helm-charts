@@ -248,6 +248,10 @@ ABS_PATH_LISTED = {
     # menu shows - a `list` its list page (or the custom-resource wildcard)
     # already asks for, under the caller's read door.
     "internal/resources/anyobject.go": "the kinds column's occupancy, a list of a kind already listed",
+    # The search by name: every page of a kind's list, metadata only. The kinds
+    # are findKinds' (internal/web/findobjects.go), each asked with its own
+    # list page's question, under the caller's read door.
+    "internal/resources/names.go": "the search by name, a list of a kind already listed",
 }
 
 # Calls named Watch that are not a Kubernetes watch: the file and the receiver.
@@ -681,6 +685,7 @@ EXTRA_GVRS = {
     ("extras/certmanager/chain.go", "crd.GVR()"): CERT,
     ("extras/cnpg/suggest.go", "crd.GVR()"): ["postgresql.cnpg.io/clusters"],
     ("extras/cnpg/cluster.go", "crd.GVR()"): ["postgresql.cnpg.io/clusters"],
+    ("extras/cnpg/home.go", "crd.GVR()"): ["postgresql.cnpg.io/clusters"],
     ("extras/cnpg/overview.go", "crd.GVR()"): [
         "postgresql.cnpg.io/" + k for k in
         ("clusters", "backups", "scheduledbackups", "poolers", "databases", "databaseroles", "publications",
