@@ -58,19 +58,7 @@ import yaml
 # the defaults.
 OFF_BY_DEFAULT = {
     "rbac.write", "rbac.exec", "rbac.debug", "rbac.nodeProxy", "rbac.prometheusProxy",
-    "rbac.customResources", "rbac.deleteAll", "rbac.applications",
-}
-
-# What rbac.applications grants beyond the defaults, and nothing else: the
-# applications page's seven custom kinds, list only.
-APPLICATIONS = {
-    ("gateway.networking.k8s.io", "httproutes", "list", ()),
-    ("cert-manager.io", "certificates", "list", ()),
-    ("postgresql.cnpg.io", "clusters", "list", ()),
-    ("argoproj.io", "applications", "list", ()),
-    ("kustomize.toolkit.fluxcd.io", "kustomizations", "list", ()),
-    ("helm.toolkit.fluxcd.io", "helmreleases", "list", ()),
-    ("keda.sh", "scaledobjects", "list", ()),
+    "rbac.customResources", "rbac.deleteAll",
 }
 
 # What naming every extra must grant beyond the rbac switches: the reads the
@@ -338,17 +326,11 @@ def check(chart, needs):
     print(f"{'FAIL' if bad else 'ok  '}  rbac.deleteAll - off, {len(stray)} wildcard delete rule(s); "
           f"on, {len(added)} rule(s) more: {added}")
 
-    # rbac.applications, on its own terms: off by default, and on it adds the
-    # seven lists to the defaults' role and nothing else.
-    apps_on = granted(render(chart, {**defaults, "applications": True}))
-    apps_off = granted(plain)
-    bad = bool(defaults.get("applications") or apps_on - apps_off != APPLICATIONS or apps_off - apps_on)
+    # rbac.applications is ignored: the page it served is gone from the console.
+    ignored = render(chart, {**defaults, "applications": True})
+    bad = bool(defaults.get("applications") or ignored != plain)
     ok = ok and not bad
-    print(f"{'FAIL' if bad else 'ok  '}  rbac.applications - off by default, on adds "
-          f"{len(apps_on - apps_off)} grant(s), {len(APPLICATIONS & (apps_on - apps_off))} of the page's "
-          f"{len(APPLICATIONS)} lists")
-    for grant in sorted((apps_on - apps_off) ^ APPLICATIONS):
-        print(f"        {'granted, not one of the seven' if grant in apps_on else 'not granted'}: {name(grant)}")
+    print(f"{'FAIL' if bad else 'ok  '}  rbac.applications - off by default, on changes nothing in the role")
 
     # The same verbs written in another order are one rule: two lines with
     # [get, list] and [list, get] on two resources render one rule naming

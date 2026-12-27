@@ -47,18 +47,12 @@ for what that role does not allow.
 | Pod exec, port-forward, everything else | served | served |
 | `/api/capabilities` `mode` | `container` | `shared` |
 
-**"What a path that never existed answers" is not one status**, and the
-difference is worth knowing before you go looking. Measured on Docker Desktop,
-2026-09-22, against a pod running the profile, with controls:
+A path that never existed under `/api/` answers 404, `application/problem+json`,
+to a `GET` and to a `POST`, and so does each removed address.
 
-| | `/api/…` | `/kt-api/…` |
-|---|---|---|
-| `GET` | 404, `application/problem+json` | **200 `text/html`, the single-page shell** |
-| `POST` | 404 | 405 |
-
-Byte-identical to `/definitely-not-a-route` in every cell. The `/kt-api/` paths
-are not under the API mount, so they fall through to the console's own
-single-page handler — **so a `200` there is the removal working, not failing.**
+Consoles before 0.11.0 also had these addresses under `/kt-api/`, which 0.11.0
+removes. That prefix is not under the API mount: a `GET` there answers the
+console's own page with a 200, in every version that does not serve it.
 
 And the control that makes the rest mean anything: `/api/c/<cluster>/ws/exec`
 answers `400 namespace and pod must be Kubernetes names`, from its own handler.

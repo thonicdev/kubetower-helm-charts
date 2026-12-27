@@ -5,6 +5,33 @@ pass your values file again with `-f`. Plain `--reuse-values` keeps only the
 values the previous release stored, so any key a newer chart adds is missing,
 and the render comes out wrong or fails.
 
+## To 0.11.0: console 0.11.0, without the applications page
+
+**Start every application the page stopped before you upgrade.** Console 0.11.0
+no longer has the applications page, and an application that is stopped stays
+stopped. Once upgraded, start its workloads one by one:
+
+- a Deployment or a StatefulSet with Scale, which offers the count it ran;
+- a CronJob with Resume.
+
+The annotation `kubetower.dev/stopped-replicas` says what each was before the
+stop: `"0"` on a Deployment or a StatefulSet that was already at zero, `"true"`
+on a CronJob that was already suspended. Scale does not take a count over 1000:
+set it in the manifest editor.
+
+`rbac.applications` is ignored: the role no longer grants the seven lists the
+page read, nor `list` on `controllerrevisions` under `rbac.read` (`extras`
+naming `kubeadjust` or `events` still grants it). A values file that sets it
+still installs, and the notes say to take it out. A later chart removes the
+value.
+
+The console's ControllerRevisions list, which charts 0.9.0 to 0.10.2 let it read
+by default, is refused unless `rbac.customResources` is on or `extras` names
+`kubeadjust` or `events`.
+
+What the console itself changes is in its
+[changelog](https://github.com/thonicdev/kubetower/blob/0.11.0/CHANGELOG.md).
+
 ## To 0.10.2: console 0.10.2
 
 Chart 0.10.2 installs console 0.10.2. The role grants what it did in chart
