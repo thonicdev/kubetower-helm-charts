@@ -5,6 +5,14 @@ pass your values file again with `-f`. Plain `--reuse-values` keeps only the
 values the previous release stored, so any key a newer chart adds is missing,
 and the render comes out wrong or fails.
 
+## To 0.11.1: console 0.11.1
+
+Chart 0.11.1 installs console 0.11.1. The role grants what it did in chart
+0.11.0, and no value is added or renamed.
+
+What the console itself changes is in its
+[changelog](https://github.com/thonicdev/kubetower/blob/0.11.1/CHANGELOG.md).
+
 ## To 0.11.0: console 0.11.0, without the applications page
 
 **Start every application the page stopped before you upgrade.** Console 0.11.0

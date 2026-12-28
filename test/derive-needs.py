@@ -685,7 +685,6 @@ EXTRA_GVRS = {
     ("extras/certmanager/chain.go", "crd.GVR()"): CERT,
     ("extras/cnpg/suggest.go", "crd.GVR()"): ["postgresql.cnpg.io/clusters"],
     ("extras/cnpg/cluster.go", "crd.GVR()"): ["postgresql.cnpg.io/clusters"],
-    ("extras/cnpg/home.go", "crd.GVR()"): ["postgresql.cnpg.io/clusters"],
     ("extras/cnpg/overview.go", "crd.GVR()"): [
         "postgresql.cnpg.io/" + k for k in
         ("clusters", "backups", "scheduledbackups", "poolers", "databases", "databaseroles", "publications",
