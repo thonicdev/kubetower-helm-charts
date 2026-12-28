@@ -201,6 +201,11 @@ DYNAMIC_CLIENT = {
     ("internal/web/hostlisteach.go", "q.GVR"): "the extension host's walk of one kind, reviewed in internal/web/host.go",
     ("internal/web/apiprereq.go", "found.resource"): "the Application get of the Argo CD prerequisite, reviewed in the same file",
     ("internal/web/customextrastore.go", "gvr"): "a custom extra's list, desktop only, reviewed in the same file",
+    # The Network heading's page reads the HTTPRoutes whole: the list their own
+    # page asks for, with its question, behind the custom-resource wildcard.
+    ("internal/overview/network.go",
+     "schema.GroupVersionResource{Group: at.Group, Version: at.Version, Resource: at.Resource}"):
+        "the HTTPRoutes, a custom resource, reviewed in the same call",
 }
 
 # A typed client handed to a function instead of called where it is made: the
@@ -223,6 +228,14 @@ DYNAMIC_HELPER = {
     # data save with, asked to say whether the drawer offers editing; the
     # patch is internal/edit's, read as a write there.
     ("internal/web/access.go", 'where, target, "patch", ""'): "the edit affordance, read as a write in internal/edit",
+}
+
+# The same, where the verb is one of a fixed few and the kinds are the file's
+# own table: the file and the call's arguments, the table's name, and the verbs.
+# The kinds are read from the table, so one added there is a request here.
+TABLE_HELPER = {
+    # KubeAdjust's Apply: the workload's `get`, then its `patch`.
+    ("internal/actions/resize.go", 'where, req.Target, verb, ""'): ("resizable", ("get", "patch")),
 }
 
 # The Kubernetes project's own kinds that have no list page of their own and
@@ -248,6 +261,9 @@ ABS_PATH_LISTED = {
     # menu shows - a `list` its list page (or the custom-resource wildcard)
     # already asks for, under the caller's read door.
     "internal/resources/anyobject.go": "the kinds column's occupancy, a list of a kind already listed",
+    # A heading's page: one bounded list, metadata only, of each kind under it,
+    # with that kind's own question, under the caller's read door.
+    "internal/resources/countobjects.go": "a heading's count, a list of a kind already listed",
     # The search by name: every page of a kind's list, metadata only. The kinds
     # are findKinds' (internal/web/findobjects.go), each asked with its own
     # list page's question, under the caller's read door.
@@ -329,6 +345,7 @@ class Scan:
         self.file_gvrs = defaultdict(set)  # file -> {(group, resource)}
         self.native = {}                   # (group, resource) -> file:line, from NATIVE_FILE
         self.handed = set()                # HANDED_CLIENT entries met
+        self.by_kind = []                  # (Kind, verb, file:line), from TABLE_HELPER
         self.files = 0
 
     def add(self, group, resource, verb, where):
@@ -401,7 +418,11 @@ def scan_file(scan, rel, text):
         if not verbs:
             if (rel, " ".join(args.split())) in DYNAMIC_HELPER:
                 continue
-            unplaced(m, ".Attributes(" + args + ")")
+            table, by_kind = TABLE_HELPER.get((rel, " ".join(args.split())), (None, ()))
+            kinds = table_kinds(text, table) if table else []
+            if not kinds:
+                unplaced(m, ".Attributes(" + args + ")")
+            scan.by_kind += [(kind, verb, at(m)) for kind in kinds for verb in by_kind]
         elif verbs[0] == "get":
             scan.dynamic["listed-get"].add((rel, "get", at(m)))
         elif verbs[0] in WRITE_VERBS:
@@ -557,6 +578,12 @@ def scan_file(scan, rel, text):
 ACTION_KIND = re.compile(r'^\s*\w+Kind\s*=\s*"([a-z0-9-]+)\.([a-z0-9.-]+)"', re.M)
 
 
+def table_kinds(text, name):
+    """The kinds a Go map of the file is keyed by: `var <name> = map[string]...{`."""
+    table = re.search(r'(?ms)^var ' + name + r' = map\[string\][^\n]*\{\n(.*?)^\}', text)
+    return re.findall(r'(?m)^\t"([A-Z]\w+)":', table.group(1)) if table else []
+
+
 def scan_core(core):
     scan = Scan()
     for rel, path in go_files(core):
@@ -569,6 +596,12 @@ def scan_core(core):
                 for verb in ("get", "patch"):
                     scan.add(m.group(2), m.group(1), verb, where)
         scan.files += 1
+    for kind, verb, where in scan.by_kind:
+        groups = {g for g, resource in scan.listed if resource == kind.lower() + "s"}
+        if len(groups) != 1:
+            scan.unplaced.append((where, f"{verb} on a {kind}, which is not one kind of the list pages"))
+        for group in groups:
+            scan.add(group, kind.lower() + "s", verb, where)
     if scan.files == 0 or not scan.listed or not scan.native:
         print(f"read {scan.files} Go files under {core} and found no list page or no kind in {NATIVE_FILE} - "
               "this is not a checkout of the console", file=sys.stderr)
@@ -614,6 +647,11 @@ HOST_METHODS = {
     # Argo CD's refresh: the Application read, then the one annotation patched
     # (a dry run first, then the change).
     "RefreshApplication": [("argoproj.io", "applications", "get"), ("argoproj.io", "applications", "patch")],
+    # KubeAdjust's Apply: the workload read, then one container's request and
+    # limit patched (a dry run first, then the change), for the kinds of
+    # internal/web/hostresources.go.
+    "SetResources": [(g, r, v) for g, r in (("apps", "deployments"), ("apps", "statefulsets"), ("apps", "daemonsets"),
+                                            ("apps", "replicasets"), ("batch", "cronjobs")) for v in ("get", "patch")],
     # The kubelets' stats, through the node proxy.
     "Usage": [("", "nodes/proxy", "get")],
     # One key of one Secret, or one Service, that the console's own
@@ -671,6 +709,9 @@ EXTRA_GVRS = {
     ("extras/argocd/column.go", "t.gvr"): ["podsGVR", "replicaSetsGVR", "jobsGVR"],
     ("extras/argocd/column.go", "gvr"): ["replicaSetsGVR", "jobsGVR"],
     ("extras/kubeadjust/kubeadjust.go", "kind.gvr"): ["replicaSetsGVR", "jobsGVR"],
+    # What an Apply left in place, read again from the workload itself.
+    ("extras/kubeadjust/apply.go", "at.gvr"):
+        ["apps/deployments", "apps/statefulsets", "apps/daemonsets", "replicaSetsGVR", "batch/cronjobs"],
     ("extras/kubeadjust/workload.go", "target.gvr"):
         ["apps/deployments", "apps/statefulsets", "apps/daemonsets", "batch/cronjobs"],
     ("extras/kubecron/owner.go", "gvr"): ["jobsGVR", "podsGVR"],
