@@ -70,7 +70,7 @@
 
 derivedFrom:
   repository: https://github.com/thonicdev/kubetower
-  commit: 3c259bf55680b4815a8bdbd81586e3a8bb41cc7b
+  commit: 372121d79e2949d0104ed8e039eae42ad361ba76
 
 needs:
   # Asked before every write, exec and forward, about the person signed in. A
@@ -96,7 +96,7 @@ needs:
   - {switch: rbac.read, group: "", resource: replicationcontrollers, verbs: [get, list], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: "", resource: serviceaccounts, verbs: [get, list], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: "", resource: resourcequotas, verbs: [get, list], extras: [pending], source: "internal/resources/fetch.go; internal/detail/detail.go"}
-  - {switch: rbac.read, group: "", resource: limitranges, verbs: [get, list], source: "internal/resources/fetch.go; internal/detail/detail.go"}
+  - {switch: rbac.read, group: "", resource: limitranges, verbs: [get, list], extras: [kubeadjust], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: "", resource: configmaps, verbs: [get, list], extras: [dns, events, netinspect], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: apps, resource: deployments, verbs: [get, list], extras: [kubeadjust], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: apps, resource: statefulsets, verbs: [get, list], extras: [kubeadjust, storage], source: "internal/resources/fetch.go; internal/detail/detail.go"}

@@ -721,6 +721,9 @@ EXTRA_GVRS = {
     # What an Apply left in place, read again from the workload itself.
     ("extras/kubeadjust/apply.go", "at.gvr"):
         ["apps/deployments", "apps/statefulsets", "apps/daemonsets", "replicaSetsGVR", "batch/cronjobs"],
+    # The workload a suggestion is for, read with its namespace's LimitRanges.
+    ("extras/kubeadjust/limitrange.go", "at.gvr"):
+        ["apps/deployments", "apps/statefulsets", "apps/daemonsets", "replicaSetsGVR", "batch/cronjobs"],
     ("extras/kubeadjust/workload.go", "target.gvr"):
         ["apps/deployments", "apps/statefulsets", "apps/daemonsets", "batch/cronjobs"],
     ("extras/kubecron/owner.go", "gvr"): ["jobsGVR", "podsGVR"],
