@@ -232,7 +232,9 @@ DYNAMIC_HELPER = {
 
 # The same, where the verb is one of a fixed few and the kinds are the file's
 # own table: the file and the call's arguments, the table's name, and the verbs.
-# The kinds are read from the table, so one added there is a request here.
+# The kinds are read from the table, so one added there is a request here. The
+# verbs are those of the loop the call is in: another set of them is refused, to
+# be reviewed here and in HOST_METHODS, which gives an extra the same ones.
 TABLE_HELPER = {
     # KubeAdjust's Apply: the workload's `get`, then its `patch`.
     ("internal/actions/resize.go", 'where, req.Target, verb, ""'): ("resizable", ("get", "patch")),
@@ -419,7 +421,7 @@ def scan_file(scan, rel, text):
             if (rel, " ".join(args.split())) in DYNAMIC_HELPER:
                 continue
             table, by_kind = TABLE_HELPER.get((rel, " ".join(args.split())), (None, ()))
-            kinds = table_kinds(text, table) if table else []
+            kinds = table_kinds(text, table) if table and loop_verbs(text[:m.start()]) == set(by_kind) else []
             if not kinds:
                 unplaced(m, ".Attributes(" + args + ")")
             scan.by_kind += [(kind, verb, at(m)) for kind in kinds for verb in by_kind]
@@ -576,6 +578,13 @@ def scan_file(scan, rel, text):
 # the change). Not a kind the console lists, so not among the writes on listed
 # kinds below.
 ACTION_KIND = re.compile(r'^\s*\w+Kind\s*=\s*"([a-z0-9-]+)\.([a-z0-9.-]+)"', re.M)
+
+
+def loop_verbs(before):
+    """The verbs of the last `for _, verb := range []string{...} {` of the text, or none."""
+    loops = re.findall(r'for _, verb := range ([^\n]*) \{\n', before)
+    written = re.fullmatch(r'\[\]string\{((?:"[a-z]+"(?:, )?)+)\}', loops[-1]) if loops else None
+    return set(re.findall(r'"([a-z]+)"', written.group(1))) if written else set()
 
 
 def table_kinds(text, name):
@@ -1744,8 +1753,21 @@ def self_test(requests, choices, needs):
         unlisted, _ = compare(found, {}, needs)
         if not scan.unplaced and not unlisted:
             raise SystemExit(f"the scan accepted {label}: {line.strip()}")
+    for (rel, args), (table, verbs) in TABLE_HELPER.items():
+        said = lambda loop: (f'package probe\n\nvar {table} = map[string][]string{{\n\t"Deployment": {{"spec"}},\n}}\n\n'
+                             f"func f() {{\n{loop}\t\tq := edit.Attributes({args})\n\t}}\n}}\n")
+        written = lambda *names: "\tfor _, verb := range []string{" + ", ".join(f'"{v}"' for v in names) + "} {\n"
+        for label, loop, fits in (("its own verbs", written(*verbs), True),
+                                  ("one verb more", written(*verbs, "delete"), False),
+                                  ("one verb less", written(*verbs[1:]), False),
+                                  ("verbs held in a variable", "\tfor _, verb := range verbs {\n", False),
+                                  ("no loop", "\t{\n", False)):
+            scan = Scan()
+            scan_file(scan, rel, said(loop))
+            if fits != (not scan.unplaced and len(scan.by_kind) == len(verbs)):
+                raise SystemExit(f"the scan of {rel} {'refused' if fits else 'accepted'} {label}: {loop.strip()}")
     print(f"ok    self-test - a list missing a request refused, one naming watch, */scale, update and patch on every kind refused, "
-          f"and {len(PROBES)} probe lines refused by the scan")
+          f"{len(PROBES)} probe lines refused by the scan, and a loop over other verbs than its table's")
     print()
 
 
