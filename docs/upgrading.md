@@ -5,6 +5,17 @@ pass your values file again with `-f`. Plain `--reuse-values` keeps only the
 values the previous release stored, so any key a newer chart adds is missing,
 and the render comes out wrong or fails.
 
+## To 0.13.0: console 0.13.0
+
+Chart 0.13.0 installs console 0.13.0. The role grants what it did in chart
+0.12.0, and no value is added or renamed.
+
+KubeAdjust now lists the LimitRanges of a workload's namespace, to say when one
+refuses the pods of a suggestion. `rbac.read`, on by default, already grants it.
+
+What the console itself changes is in its
+[changelog](https://github.com/thonicdev/kubetower/blob/0.13.0/CHANGELOG.md).
+
 ## To 0.12.0: console 0.12.0, whose KubeAdjust applies its suggestions
 
 Chart 0.12.0 installs console 0.12.0. The role grants what it did in chart
