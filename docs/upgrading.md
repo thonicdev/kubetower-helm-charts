@@ -5,6 +5,19 @@ pass your values file again with `-f`. Plain `--reuse-values` keeps only the
 values the previous release stored, so any key a newer chart adds is missing,
 and the render comes out wrong or fails.
 
+## To 0.12.0: console 0.12.0, whose KubeAdjust applies its suggestions
+
+Chart 0.12.0 installs console 0.12.0. The role grants what it did in chart
+0.11.1, and no value is added or renamed.
+
+**KubeAdjust now writes.** With `extras` naming `kubeadjust` and `rbac.write` on,
+somebody who may patch a workload can set the CPU and memory requests and limits
+of its containers from KubeAdjust's page, after a dry run. Before, it only wrote
+commands to copy. With `rbac.write` off, it still does.
+
+What the console itself changes is in its
+[changelog](https://github.com/thonicdev/kubetower/blob/0.12.0/CHANGELOG.md).
+
 ## To 0.11.1: console 0.11.1
 
 Chart 0.11.1 installs console 0.11.1. The role grants what it did in chart
