@@ -749,6 +749,8 @@ EXTRA_GVRS = {
     ("extras/netinspect/read.go", "t.GVR()"): ["crd.projectcalico.org/tiers"],
     ("extras/netinspect/read.go", "k.crd.GVR()"): [
         "cilium.io/ciliumnetworkpolicies", "cilium.io/ciliumclusterwidenetworkpolicies"],
+    # Karpenter's NodePools, in the version it serves.
+    ("extras/pending/scaler.go", "gvr"): ["karpenter.sh/nodepools"],
     # Gatekeeper's constraint kinds are made by its templates, so there is no
     # list of them: that is the custom-resource wildcard, which must name
     # `security`.

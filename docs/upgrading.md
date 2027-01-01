@@ -5,6 +5,19 @@ pass your values file again with `-f`. Plain `--reuse-values` keeps only the
 values the previous release stored, so any key a newer chart adds is missing,
 and the render comes out wrong or fails.
 
+## To 0.14.0: console 0.14.0, whose Pod Debugging looks for Karpenter
+
+Chart 0.14.0 installs console 0.14.0. No value is added or renamed.
+
+The role gains one read, and only where `extras` names `pending`: `list` on
+Karpenter's NodePools (`karpenter.sh`). Pod Debugging uses it to say whether
+Karpenter runs in the cluster, for a pending pod no autoscaler spoke of. It also
+looks for cluster-autoscaler's status ConfigMap, which `rbac.read`, on by
+default, already grants.
+
+What the console itself changes is in its
+[changelog](https://github.com/thonicdev/kubetower/blob/0.14.0/CHANGELOG.md).
+
 ## To 0.13.0: console 0.13.0
 
 Chart 0.13.0 installs console 0.13.0. The role grants what it did in chart
