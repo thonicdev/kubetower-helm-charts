@@ -70,7 +70,7 @@
 
 derivedFrom:
   repository: https://github.com/thonicdev/kubetower
-  commit: 372121d79e2949d0104ed8e039eae42ad361ba76
+  commit: d9537e981290147255e54f93be25fd7005f16df2
 
 needs:
   # Asked before every write, exec and forward, about the person signed in. A
@@ -97,7 +97,7 @@ needs:
   - {switch: rbac.read, group: "", resource: serviceaccounts, verbs: [get, list], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: "", resource: resourcequotas, verbs: [get, list], extras: [pending], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: "", resource: limitranges, verbs: [get, list], extras: [kubeadjust], source: "internal/resources/fetch.go; internal/detail/detail.go"}
-  - {switch: rbac.read, group: "", resource: configmaps, verbs: [get, list], extras: [dns, events, netinspect], source: "internal/resources/fetch.go; internal/detail/detail.go"}
+  - {switch: rbac.read, group: "", resource: configmaps, verbs: [get, list], extras: [dns, events, netinspect, pending], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: apps, resource: deployments, verbs: [get, list], extras: [kubeadjust], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: apps, resource: statefulsets, verbs: [get, list], extras: [kubeadjust, storage], source: "internal/resources/fetch.go; internal/detail/detail.go"}
   - {switch: rbac.read, group: apps, resource: daemonsets, verbs: [get, list], extras: [kubeadjust, netinspect], source: "internal/resources/fetch.go; internal/detail/detail.go"}
@@ -317,6 +317,10 @@ needs:
   - {switch: extras.netinspect, group: crd.projectcalico.org, resource: tiers, verbs: [list], source: "extras/netinspect/read.go"}
   - {switch: extras.netinspect, group: policy.networking.k8s.io, resource: adminnetworkpolicies, verbs: [list], source: "extras/netinspect/read.go"}
   - {switch: extras.netinspect, group: policy.networking.k8s.io, resource: baselineadminnetworkpolicies, verbs: [list], source: "extras/netinspect/read.go"}
+  # pending: whether Karpenter runs here, for a pending pod no autoscaler spoke
+  # of. One NodePool is asked for, and only that there is one is used. Refused,
+  # the page says so.
+  - {switch: extras.pending, group: karpenter.sh, resource: nodepools, verbs: [list], source: "extras/pending/scaler.go"}
   # security: trivy-operator's reports (workload, cluster-scoped, SBOM, RBAC
   # assessment and compliance), the PolicyReport schema in its two groups,
   # Kyverno's policies (read for their mode), and the Gateway API routes that

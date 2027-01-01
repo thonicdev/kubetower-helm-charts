@@ -89,6 +89,7 @@ EXTRA_GRANTS = {
     ('kafka.strimzi.io', 'kafkas', "list", ()),
     ('kafka.strimzi.io', 'kafkatopics', "list", ()),
     ('kafka.strimzi.io', 'kafkausers', "list", ()),
+    ("karpenter.sh", "nodepools", "list", ()),
     ('cilium.io', 'ciliumcidrgroups', "list", ()),
     ('cilium.io', 'ciliumclusterwidenetworkpolicies', "list", ()),
     ('cilium.io', 'ciliumnetworkpolicies', "list", ()),
@@ -126,7 +127,7 @@ EXTRA_GRANTS = {
 
 # The extras that read nothing of their own: what they need is rbac.read's,
 # and naming one must not add a rule.
-NOTHING_OF_THEIR_OWN = ("dns", "kubecron", "redis", "runtime", "pending")
+NOTHING_OF_THEIR_OWN = ("dns", "kubecron", "redis", "runtime")
 
 # Every extra the console carries: the role is asserted to grant EXTRA_GRANTS
 # when all are named.
